@@ -15,6 +15,8 @@ interface State {
   status?: Status
   /** Whether the browser can talk to Aura's server. */
   linked: boolean
+  /** The room to show open in Setup, just after it arrived. */
+  opened?: string
   note?: { text: string; bad?: boolean; undo?: () => void }
 }
 export const useAura = create<State>(() => ({ entities: {}, linked: true }))

@@ -113,4 +113,25 @@ export function parseFile(text: string): { designs: Design[]; skipped: number } 
   return { designs: read.map((r) => r.design), skipped: read.reduce((n, r) => n + r.skipped, 0) }
 }
 
+/** Reads a room that Room Designer put in a link. Throws a message that can be shown as it is. */
+export function parseLink(data: string) {
+  let text: string
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(data.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))) } catch { throw new Error('This link is incomplete. Go back to Room Designer and choose Add to Aura again.') }
+  const { designs, skipped } = parseFile(text)
+  return { design: designs[0], skipped }
+}
+
+/** A new version of a room that keeps its address, and the devices the new version doesn't name. */
+export function updated(old: HomeRoom, next: Design): HomeRoom {
+  const only = (items: Item[], type: ItemType) => { const same = items.filter((i) => i.type === type); return same.length === 1 ? same[0] : undefined }
+  const items = next.items.map((i) => {
+    if (i.entity) return i
+    // The same item, or the only one of its kind in both versions. Anything less certain stays unconnected.
+    const was = old.items.find((o) => o.id === i.id && o.type === i.type) ?? (only(next.items, i.type) && only(old.items, i.type))
+    return was?.entity ? { ...i, entity: was.entity } : i
+  })
+  const weather = next.room.weather ?? old.room.weather
+  return { id: old.id, room: { ...next.room, ...(weather ? { weather } : {}) }, items }
+}
+
 export const entitiesOf = ({ rooms }: Home) => new Set(rooms.flatMap(({ room, items }) => [room.weather ?? '', ...items.map((i) => i.entity)]).filter(Boolean))

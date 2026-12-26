@@ -44,6 +44,8 @@ function Field({ id, value, onCommit, check, ...rest }: { id: string; value: str
 
 function RoomSetup({ room, index, count, known }: { room: HomeRoom; index: number; count: number; known: HaEntity[] }) {
   const [mark, setMark] = useState(''), items = room.items.filter(connectable), done = items.filter((i) => i.entity).length
+  const details = useRef<HTMLDetailsElement>(null)
+  useEffect(() => { if (useAura.getState().opened === room.id && details.current) { useAura.setState({ opened: undefined }); details.current.open = true; details.current.scrollIntoView({ block: 'nearest' }) } }, [])
   const names = new Map<string, number>()
   const label = (i: Item) => { const { name } = CATALOG[i.type], n = (names.get(name) ?? 0) + 1; names.set(name, n); return n > 1 ? `${name} ${n}` : name }
   const move = (by: number) => change((h) => { const rooms = [...h.rooms]; rooms.splice(index + by, 0, ...rooms.splice(index, 1)); return { ...h, rooms } })
@@ -55,7 +57,7 @@ function RoomSetup({ room, index, count, known }: { room: HomeRoom; index: numbe
     say(`Matched ${picks.size + extra} ${picks.size + extra === 1 ? 'device' : 'devices'}. Check them below.`)
   }
   return (
-    <details className="room-setup">
+    <details className="room-setup" ref={details}>
       <summary><b>{room.room.name}</b><small>{done} of {items.length} connected</small></summary>
       <div className="room-setup-body">
         <div className="preview"><RoomCanvas room={room} mood="day" mark={mark} /></div>
@@ -124,7 +126,7 @@ export function Setup({ result }: { result: string }) {
         <div className="bring" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void bring([...e.dataTransfer.files]) }}>
           <button className={home.rooms.length ? '' : 'primary'} onClick={() => file.current?.click()}>Add rooms from a file</button>
           <input ref={file} type="file" hidden multiple accept=".json,application/json" aria-label="Room files" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; void bring(files) }} />
-          <small>In Room Designer, open Presets and choose Download. Then add that file here.</small>
+          <small>Or choose Add to Aura in Room Designer. For a file, open Presets there and choose Download.</small>
         </div>
       </section>
       <section>

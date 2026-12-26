@@ -129,8 +129,8 @@ Then open **http://localhost:8099**. To change the port or set a password, copy 
 ## Connect your home
 
 1. Choose **Use my home** and enter your Home Assistant address, such as `http://192.168.1.20:8123`. Then sign in on Home Assistant's own page.
-2. In [Room Designer](https://github.com/siddhesh1008/room-designer), open **Presets**, save your room and choose **Download**. Add that file in Aura.
-3. Open the room in Aura's Setup and choose **Match by name**. Check each device, and you're done.
+2. In [Room Designer](https://github.com/siddhesh1008/room-designer), choose **Add to Aura** and enter Aura's address. Aura opens and asks before adding the room.
+3. In the room's settings, choose **Match by name**. Check each device, and you're done.
 
 > [!IMPORTANT]
 > Anyone on your network who can open Aura can control the devices in your rooms. Set a password if you share your Wi-Fi, and don't put Aura on the open internet.
@@ -166,10 +166,11 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 ## Good to know
 
 - Use Home Assistant's IP address. Names ending in `.local` often don't work inside Docker.
-- To change the furniture in a room, edit it in Room Designer and add the new file. Then remove the old room.
+- To change the furniture in a room, edit it in Room Designer and choose **Add to Aura** again, then **Update room**. Devices stay connected where Aura can tell which is which.
+- You can also add rooms from files. In Room Designer, open **Presets** and choose **Download**.
 - Changes you make in the demo are gone when you reload the page.
 - The password isn't encrypted if you open Aura over plain HTTP.
-- To move to another computer, connect it there and add your room files again.
+- To move to another computer, connect it there and add your rooms again.
 
 <details>
 <summary><b>Something isn't working</b></summary>

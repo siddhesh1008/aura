@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { sampleHome } from './demo'
 import { colourOf, isOn, moodOf, reading, skyOf } from './entities'
-import { entitiesOf, freeId, parseFile, readHome } from './home'
+import { entitiesOf, freeId, parseFile, parseLink, readHome, updated } from './home'
 import { makeItem, TEMPLATES } from './model'
 import { allows, type Entity } from './protocol'
 
@@ -22,6 +22,23 @@ test('reads Room Designer files, using the preset’s name', () => {
   expect(designs[0].items[0].entity).toBe('light.x')
   expect(skipped).toBe(1)
   expect(() => parseFile('{"app":"other"}')).toThrow('isn’t a Room Designer')
+})
+
+test('reads a room from a link, and refuses half a link', () => {
+  const file = JSON.stringify({ app: 'room-designer', version: 1, presets: [{ name: 'Büro 🌙', ...TEMPLATES.Bedroom() }] })
+  const data = Buffer.from(file).toString('base64url')
+  expect(parseLink(data).design.room.name).toBe('Büro 🌙')
+  expect(() => parseLink(data.slice(0, 101))).toThrow('incomplete')
+  expect(() => parseLink('')).toThrow()
+})
+
+test('updating a room keeps devices only where it is sure', () => {
+  const item = (type: 'tableLamp' | 'tv', id: string, entity = '') => ({ ...makeItem(type), id, entity }), { room } = TEMPLATES.Bedroom()
+  const old = { id: 'den', room: { ...room, weather: 'weather.home' }, items: [item('tableLamp', 'a', 'light.a'), item('tableLamp', 'b', 'light.b'), item('tv', 'c', 'media_player.c')] }
+  const next = updated(old, { room, items: [item('tableLamp', 'a'), item('tableLamp', 'x'), item('tv', 'y')] })
+  expect(next.items.map((i) => i.entity)).toEqual(['light.a', '', 'media_player.c'])
+  expect([next.id, next.room.weather]).toEqual(['den', 'weather.home'])
+  expect(updated(old, { room, items: [item('tableLamp', 'a', 'light.new')] }).items[0].entity).toBe('light.new')
 })
 
 test('room addresses are unique and never clash with Setup', () => {
