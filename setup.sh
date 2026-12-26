@@ -2,6 +2,8 @@
 # Sets up Aura and starts it. Safe to run again: your rooms are kept.
 set -u
 cd "$(dirname "$0")" || exit 1
+# A new Docker Desktop may not have added its command to the terminal yet.
+[ "$(uname)" = Darwin ] && PATH="$PATH:$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin"
 
 if [ -t 1 ]; then B=$'\033[1m' G=$'\033[32m' R=$'\033[31m' N=$'\033[0m'; else B='' G='' R='' N=''; fi
 step() { printf '\n%s%s%s\n' "$B" "$1" "$N"; }

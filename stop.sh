@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Stops Aura. Your rooms and settings are kept, and setup.sh starts it again.
 cd "$(dirname "$0")" || exit 1
+# A new Docker Desktop may not have added its command to the terminal yet.
+[ "$(uname)" = Darwin ] && PATH="$PATH:$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin"
 stopped=''
 if [ -f .aura.pid ]; then
   pid=$(cat .aura.pid)
