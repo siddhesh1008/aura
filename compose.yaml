@@ -1,0 +1,19 @@
+services:
+  aura:
+    build: .
+    image: aura
+    container_name: aura
+    restart: unless-stopped
+    ports:
+      - "${AURA_PORT:-8099}:8099"
+    volumes:
+      - aura-data:/data
+    environment:
+      # Optional. Asks for this password before showing the dashboard.
+      AURA_PASSWORD: ${AURA_PASSWORD:-}
+      # Optional. Set both to connect without signing in through the browser.
+      HA_URL: ${HA_URL:-}
+      HA_TOKEN: ${HA_TOKEN:-}
+
+volumes:
+  aura-data:

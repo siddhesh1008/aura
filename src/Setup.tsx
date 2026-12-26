@@ -1,0 +1,137 @@
+import { mdiArrowDown, mdiArrowUp, mdiDelete } from '@mdi/js'
+import { useEffect, useRef, useState } from 'react'
+import { Icon } from './Controls'
+import { FILE_MAX, freeId, parseFile, type Home, type HomeRoom } from './home'
+import { connectable, suggest, type HaEntity } from './match'
+import { CATALOG, type Item, type Mood } from './model'
+import { domainOf, isEntityId } from './protocol'
+import { RoomCanvas } from './RoomCanvas'
+import { request, saveHome, say, useAura } from './store'
+import { isWeather, mainWeather } from './weather'
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const current = () => useAura.getState().home!
+const change = (edit: (h: Home) => Home) => saveHome(edit(current()))
+const changeRoom = (id: string, edit: (r: HomeRoom) => HomeRoom) => change((h) => ({ ...h, rooms: h.rooms.map((r) => (r.id === id ? edit(r) : r)) }))
+
+function Connection() {
+  const status = useAura((s) => s.status), [url, setUrl] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('')
+  if (!status) return <p className="hint">Checking the connection.</p>
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError('')
+    try { location.href = (await request<{ to: string }>('POST', 'connect', { url })).to } catch (e) { setError(message(e)); setBusy(false) }
+  }
+  if (status.configured) return (
+    <div className="connection">
+      <p><b>{status.online ? 'Connected' : 'Not connected right now'}</b><small>{status.online ? status.url : status.error || `Connecting to ${status.url}.`}</small></p>
+      {status.managed ? <small>Set in the container’s settings.</small> : <button onClick={() => void request('POST', 'disconnect', {}).catch((e) => say(message(e), { bad: true }))}>Disconnect</button>}
+    </div>
+  )
+  return (
+    <form onSubmit={(e) => void go(e)}>
+      <label htmlFor="ha-url">Home Assistant address</label>
+      <div className="inline"><input id="ha-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://192.168.1.20:8123" inputMode="url" autoCapitalize="off" autoComplete="off" spellCheck={false} /><button className="primary" disabled={busy || !url.trim()}>{busy ? 'Looking for it' : 'Connect'}</button></div>
+      {error ? <small className="bad" role="alert">{error}</small> : <small>You sign in on Home Assistant’s own page. Aura never sees your password.</small>}
+    </form>
+  )
+}
+
+/** Commits when the field is left or Enter is pressed, so half-typed text is never saved. */
+function Field({ id, value, onCommit, check, ...rest }: { id: string; value: string; onCommit: (v: string) => void; check?: (v: string) => boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'id'>) {
+  const [draft, setDraft] = useState<string>(), text = draft ?? value, bad = !!check && !check(text.trim())
+  return <input {...rest} id={id} value={text} aria-invalid={bad} autoComplete="off" spellCheck={false} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} onBlur={() => { if (draft !== undefined && !bad && draft.trim() !== value) onCommit(draft.trim()); if (!bad) setDraft(undefined) }} />
+}
+
+function RoomSetup({ room, index, count, known }: { room: HomeRoom; index: number; count: number; known: HaEntity[] }) {
+  const [mark, setMark] = useState(''), items = room.items.filter(connectable), done = items.filter((i) => i.entity).length
+  const names = new Map<string, number>()
+  const label = (i: Item) => { const { name } = CATALOG[i.type], n = (names.get(name) ?? 0) + 1; names.set(name, n); return n > 1 ? `${name} ${n}` : name }
+  const move = (by: number) => change((h) => { const rooms = [...h.rooms]; rooms.splice(index + by, 0, ...rooms.splice(index, 1)); return { ...h, rooms } })
+  const remove = () => { change((h) => ({ ...h, rooms: h.rooms.filter((r) => r.id !== room.id) })); say(`Removed ${room.room.name}.`, { undo: () => change((h) => ({ ...h, rooms: h.rooms.toSpliced(index, 0, room) })) }) }
+  const auto = () => {
+    const picks = suggest(room.items, known, room.room.name), weather = room.room.weather || mainWeather(known.map((e) => e.id)), extra = +(weather !== (room.room.weather ?? ''))
+    if (!picks.size && !extra) return say('No clear matches found. Choose the devices yourself below.')
+    changeRoom(room.id, (r) => ({ ...r, room: { ...r.room, ...(weather ? { weather } : {}) }, items: r.items.map((i) => (picks.has(i.id) ? { ...i, entity: picks.get(i.id)! } : i)) }))
+    say(`Matched ${picks.size + extra} ${picks.size + extra === 1 ? 'device' : 'devices'}. Check them below.`)
+  }
+  return (
+    <details className="room-setup">
+      <summary><b>{room.room.name}</b><small>{done} of {items.length} connected</small></summary>
+      <div className="room-setup-body">
+        <div className="preview"><RoomCanvas room={room} mood="day" mark={mark} /></div>
+        <div className="fields">
+          <div className="field"><label htmlFor={`${room.id}-name`}>Name</label><Field id={`${room.id}-name`} value={room.room.name} maxLength={60} check={(v) => !!v} onCommit={(name) => changeRoom(room.id, (r) => ({ ...r, room: { ...r.room, name } }))} /></div>
+          <div className="field"><label htmlFor={`${room.id}-weather`}>Weather</label><Field id={`${room.id}-weather`} list="aura-weather" placeholder="weather.home" value={room.room.weather ?? ''} check={(v) => !v || isWeather(v)} onCommit={(v) => changeRoom(room.id, (r) => ({ ...r, room: { ...r.room, weather: v || undefined } }))} /></div>
+          {items.map((i) => {
+            const id = `${room.id}-${i.id}`, domains = CATALOG[i.type].domains
+            return (
+              <div className="field" key={i.id}>
+                <label htmlFor={id}>{label(i)}</label>
+                <Field id={id} list={`aura-${i.type}`} placeholder={`${domains[0]}.example`} value={i.entity} check={(v) => !v || isEntityId(v)} onFocus={() => setMark(i.id)} onCommit={(entity) => changeRoom(room.id, (r) => ({ ...r, items: r.items.map((x) => (x.id === i.id ? { ...x, entity } : x)) }))} />
+                <datalist id={`aura-${i.type}`}>{known.filter((e) => domains.includes(domainOf(e.id))).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</datalist>
+              </div>
+            )
+          })}
+          <div className="actions">
+            <button disabled={!known.length} onClick={auto}>Match by name</button>
+            <button className="icon" disabled={!index} aria-label={`Move ${room.room.name} up`} onClick={() => move(-1)}><Icon path={mdiArrowUp} /></button>
+            <button className="icon" disabled={index === count - 1} aria-label={`Move ${room.room.name} down`} onClick={() => move(1)}><Icon path={mdiArrowDown} /></button>
+            <button className="icon" aria-label={`Remove ${room.room.name}`} onClick={remove}><Icon path={mdiDelete} /></button>
+          </div>
+        </div>
+      </div>
+    </details>
+  )
+}
+
+const DAYLIGHT: [Home['daylight'], string][] = [['auto', 'Follow the sun'], ['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night']]
+
+export function Setup({ result }: { result: string }) {
+  const { home, space, status, entities } = useAura(), file = useRef<HTMLInputElement>(null), online = !!status?.online
+  const [known, setKnown] = useState<HaEntity[]>([])
+  useEffect(() => { if (space === 'home' && online) request<HaEntity[]>('GET', 'entities').then(setKnown, () => {}) }, [space, online])
+  useEffect(() => {
+    if (!result) return
+    if (result === 'connected') say('Home Assistant is connected.'); else say('The sign-in didn’t finish. Please try again.', { bad: true })
+    history.replaceState(null, '', '#/home/setup')
+  }, [result])
+  if (!home) return null
+  const list = space === 'demo' ? Object.values(entities).map(({ id, name }) => ({ id, name })) : known
+
+  const bring = async (files: File[]) => {
+    const problems: string[] = [], fresh: HomeRoom[] = []
+    let skipped = 0
+    for (const f of files) try {
+      if (f.size > FILE_MAX) throw new Error('This file is too big to be a preset.')
+      const read = parseFile(await f.text())
+      skipped += read.skipped
+      for (const d of read.designs) fresh.push({ ...d, id: freeId(d.room.name, [...current().rooms, ...fresh].map((r) => r.id)) })
+    } catch (e) { problems.push(`${f.name}: ${message(e)}`) }
+    if (fresh.length) change((h) => ({ ...h, rooms: [...h.rooms, ...fresh] }))
+    say([fresh.length ? `Added ${fresh.map((r) => r.room.name).join(', ')}.` : '', skipped ? `Left out ${skipped} ${skipped === 1 ? 'item' : 'items'} Aura doesn’t know.` : '', ...problems].filter(Boolean).join(' '), { bad: !!problems.length })
+  }
+
+  return (
+    <main className="setup">
+      <h1>Setup</h1>
+      <section>
+        <h2>{space === 'demo' ? 'Devices' : 'Home Assistant'}</h2>
+        {space === 'demo' ? <div className="connection"><p><b>Pretend devices</b><small>Try anything here. It all resets when you reload the page.</small></p><a className="button primary" href="#/home">Use my home</a></div> : <Connection />}
+      </section>
+      <section>
+        <h2>Rooms</h2>
+        {home.rooms.map((r, n) => <RoomSetup key={r.id} room={r} index={n} count={home.rooms.length} known={list} />)}
+        <div className="bring" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void bring([...e.dataTransfer.files]) }}>
+          <button className={home.rooms.length ? '' : 'primary'} onClick={() => file.current?.click()}>Add rooms from a file</button>
+          <input ref={file} type="file" hidden multiple accept=".json,application/json" aria-label="Room files" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; void bring(files) }} />
+          <small>In Room Designer, open Presets and choose Download. Then add that file here.</small>
+        </div>
+      </section>
+      <section>
+        <h2>Daylight</h2>
+        <div className="segments" role="group" aria-label="Daylight">{DAYLIGHT.map(([v, text]) => <button key={v} aria-pressed={home.daylight === v} onClick={() => change((h) => ({ ...h, daylight: v as 'auto' | Mood }))}>{text}</button>)}</div>
+      </section>
+      <datalist id="aura-weather">{list.filter((e) => isWeather(e.id)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</datalist>
+    </main>
+  )
+}

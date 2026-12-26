@@ -1,0 +1,31 @@
+# Private: passwords, sign-ins and the layout of your home
+.env
+.env.*
+!.env.example
+data/
+home.json
+connection.json
+*.room.json
+*.pem
+*.key
+*.crt
+
+# Installed and built files
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Logs and temporary files
+*.log
+*.tmp
+.aura.pid
+
+# Computer and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+.claude/

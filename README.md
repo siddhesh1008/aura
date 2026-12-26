@@ -1,0 +1,223 @@
+<div align="center">
+
+<img src="docs/room-dusk.webp" width="300" alt="A 3D bedroom at dusk, lit by two bedside lamps, with rain outside the window">
+
+# Aura
+
+**Your home as live 3D rooms. Tap a lamp, and the real one switches.**
+
+A dashboard on top of Home Assistant that shows your rooms as they are right now:<br>every light, colour, blind and radiator, with your weather outside the window.
+
+[Watch the demo](#see-it-in-action) &nbsp;·&nbsp; [Get started](#get-started) &nbsp;·&nbsp; [Connect your home](#connect-your-home) &nbsp;·&nbsp; [How it works](#how-it-works)
+
+</div>
+
+<br>
+
+## See it in action
+
+<div align="center">
+
+<img src="docs/demo.webp" width="100%" alt="Demo: from an overview of three rooms at night, the living room opens. Taps switch on the ceiling light, switch off the floor lamp and turn on the TV. A lamp turns violet, then warm white again. The room is dragged around to see it from another side. Back on the overview, one button turns every light off and on.">
+
+<sub>Tapping lamps, changing colours and turning the room around, in 22 seconds.</sub>
+
+</div>
+
+<br>
+
+## Two ways in
+
+<div align="center">
+
+<img src="docs/screen-start.webp" width="82%" alt="Aura's first screen, with the choices Use my home and Try the demo beside a 3D living room">
+
+</div>
+
+<br>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><b>Try the demo</b><br>Three sample rooms with pretend devices. There is nothing to set up, and it never touches your home.</td>
+    <td width="50%" valign="top"><b>Use my home</b><br>Your own rooms, connected to your Home Assistant.</td>
+  </tr>
+</table>
+
+<br>
+
+## From morning to night
+
+The daylight in your rooms follows the sun.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/room-day.webp" alt="Living room by day"></td>
+    <td width="33%"><img src="docs/room-dusk.webp" alt="Bedroom at dusk"></td>
+    <td width="33%"><img src="docs/room-night.webp" alt="Home office at night"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Day</b></td>
+    <td align="center"><b>Dusk</b></td>
+    <td align="center"><b>Night</b></td>
+  </tr>
+</table>
+
+<br>
+
+## Your rooms, as they are right now
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/live-off.webp" alt="The living room with its lamps off and the radiator glowing"></td>
+    <td width="25%"><img src="docs/live-on.webp" alt="The same room with both lamps on"></td>
+    <td width="25%"><img src="docs/live-colour.webp" alt="The same room with one lamp glowing violet"></td>
+    <td width="25%"><img src="docs/live-tv.webp" alt="The same room with the TV on and the blind closed"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Heating on</b></td>
+    <td align="center"><b>Lamps on</b></td>
+    <td align="center"><b>Any colour</b></td>
+    <td align="center"><b>TV on, blind down</b></td>
+  </tr>
+</table>
+
+Lamps show their real brightness and colour. Radiators glow while they heat, doors swing open, and the windows show rain, snow, fog or sun.
+
+<br>
+
+## Get started
+
+You don't need to know how to code. One script checks your computer, asks about a password, and opens Aura when it's ready.
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once. On a Linux server, install [Docker Engine](https://docs.docker.com/engine/install/) instead.
+2. Download Aura: choose **Code**, then **Download ZIP** at the top of this page, and unzip it.
+3. Open a terminal in the Aura folder and run:
+
+```bash
+bash setup.sh
+```
+
+When it finishes, it shows the address to open on this computer, and one for your phone or tablet.
+
+> [!TIP]
+> On a Mac you can double-click **Set up Aura.command** instead. If macOS blocks it, use the terminal command above.
+
+| To do this | Run this |
+| :-- | :-- |
+| Start Aura, or change the password | `bash setup.sh` |
+| Stop it | `bash stop.sh` |
+| Update it | `bash update.sh` |
+
+Your rooms and settings are kept every time.
+
+<details>
+<summary><b>On Windows, or without the script</b></summary>
+<br>
+
+Open a terminal in the Aura folder and run:
+
+```bash
+docker compose up -d --build
+```
+
+Then open **http://localhost:8099**. To change the port or set a password, copy `.env.example` to `.env`, edit it, and run the command again.
+
+</details>
+
+<br>
+
+## Connect your home
+
+1. Choose **Use my home** and enter your Home Assistant address, such as `http://192.168.1.20:8123`. Then sign in on Home Assistant's own page.
+2. In [Room Designer](https://github.com/siddhesh1008/room-designer), open **Presets**, save your room and choose **Download**. Add that file in Aura.
+3. Open the room in Aura's Setup and choose **Match by name**. Check each device, and you're done.
+
+> [!IMPORTANT]
+> Anyone on your network who can open Aura can control the devices in your rooms. Set a password if you share your Wi-Fi, and don't put Aura on the open internet.
+
+<details>
+<summary><b>Show Aura inside Home Assistant</b></summary>
+<br>
+
+In Home Assistant, go to **Settings**, then **Dashboards**, and add a **Webpage** dashboard with Aura's address. If you open Home Assistant over HTTPS, Aura needs an HTTPS address too.
+
+</details>
+
+<br>
+
+## How it works
+
+<div align="center">
+
+<img src="docs/screen-home.webp" width="82%" alt="The overview: the time, the weather and three rooms side by side at night">
+
+</div>
+
+<br>
+
+Aura runs beside Home Assistant and keeps one connection open to it. When something changes at home, every open screen follows. When you tap a lamp, Aura asks Home Assistant to switch it.
+
+- **Your sign-in stays on the server.** It is never sent to your phone or tablet, and Aura never sees your Home Assistant password.
+- **Only what you place in a room can be controlled.** Locks, garage doors, gates and doors only show their state.
+- **It copes when Home Assistant is offline.** You see how things were, the controls pause, and Aura reconnects by itself.
+
+<br>
+
+## Good to know
+
+- Use Home Assistant's IP address. Names ending in `.local` often don't work inside Docker.
+- To change the furniture in a room, edit it in Room Designer and add the new file. Then remove the old room.
+- Changes you make in the demo are gone when you reload the page.
+- The password isn't encrypted if you open Aura over plain HTTP.
+- To move to another computer, connect it there and add your room files again.
+
+<details>
+<summary><b>Something isn't working</b></summary>
+<br>
+
+| What you see | What to try |
+| :-- | :-- |
+| Docker is installed but isn't running | Open Docker Desktop, wait until it's ready, and run `bash setup.sh` again |
+| Aura can't find Home Assistant | Check the address in your browser, and use the IP address instead of a name |
+| A device says **Not found** | Its name changed in Home Assistant. Choose it again in Setup |
+| Setup stopped halfway | Open `setup.log` in the Aura folder. The end says what went wrong |
+
+</details>
+
+<details>
+<summary><b>For developers</b></summary>
+<br>
+
+Built with React, Three.js and TypeScript. The server uses only what comes with Node.js.
+
+| File | What it does |
+| :-- | :-- |
+| `src/scene/view.ts` | Live 3D view of a room |
+| `src/entities.ts` | What Home Assistant's states mean for a room |
+| `src/demo.ts` | Sample rooms and pretend devices |
+| `src/home.ts` | Reading and checking room files |
+| `server/ha.ts` | Connection to Home Assistant |
+| `server/api.ts` | Sign-in, live updates and saving |
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+npm install
+npm run dev       # http://localhost:5184
+npm test
+npm run build     # app and server in dist/
+```
+
+`model.ts`, `weather.ts`, `match.ts`, `furniture.ts` and `sky.ts` come from Room Designer. When you add furniture there, copy them across.
+
+To connect without signing in through the browser, set `HA_URL` and `HA_TOKEN` in `.env`.
+
+</details>
+
+<br>
+
+## License
+
+[MIT](LICENSE) © 2026 Siddhesh Salunkhe
+
+<sub>Aura is an independent project. It isn't connected to or endorsed by Home Assistant.</sub>
