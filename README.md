@@ -6,7 +6,7 @@
 
 **Your day and your home on one screen. Tap a lamp in a live 3D room, and the real one switches.**
 
-A dashboard with your to-do list, reminders, notes and weather, on top of Home Assistant.<br>It shows your rooms as they are right now: every light, colour, blind and radiator.
+A dashboard with your calendars, to-do list, reminders, notes and weather, on top of Home Assistant.<br>It shows your rooms as they are right now: every light, colour, blind and radiator.
 
 [See it in action](#see-it-in-action) &nbsp;·&nbsp; [Get started](#get-started) &nbsp;·&nbsp; [Connect your home](#connect-your-home) &nbsp;·&nbsp; [How it works](#how-it-works)
 
@@ -30,13 +30,13 @@ A dashboard with your to-do list, reminders, notes and weather, on top of Home A
 
 <div align="center">
 
-<img src="docs/screen-home.webp" width="100%" alt="The Today page, near-black with mint accents: a large clock above a ruler of the day, the weather with a four-day forecast, a to-do list, reminders, notes, and a live 3D living room at night with a list of rooms">
+<img src="docs/screen-home.webp" width="100%" alt="The Today page, near-black with mint accents: a large clock with the next event, a month calendar with three colour-coded calendars and the agenda for today, a live 3D living room, the weather with a five-day forecast, a to-do list, reminders and notes">
 
 </div>
 
 <br>
 
-The time, the weather, your to-do list, reminders and notes, next to your home as it is right now. Add something on your phone and it shows up on the tablet on the wall.
+Your calendars, the weather, your to-do list, reminders and notes, next to your home as it is right now. Add something on your phone and it shows up on the tablet on the wall.
 
 <br>
 
@@ -140,11 +140,30 @@ In Home Assistant, go to **Settings**, then **Dashboards**, and add a **Webpage*
 
 <br>
 
+## Add your calendars
+
+On the Today page, choose **Add a calendar**. Aura shows where to find the link for each one:
+
+| Calendar | The link to copy |
+| :-- | :-- |
+| Google | **Settings**, your calendar, **Integrate calendar**, then **Secret address in iCal format** |
+| Apple | In Calendar on your iPhone, turn on **Public Calendar** for an iCloud calendar, then **Share Link** |
+| Outlook | On the web: **Settings**, **Calendar**, **Shared calendars**, **Publish a calendar**, then the **ICS** link |
+| Others | An **iCal**, **ICS** or **webcal** link |
+
+Add as many as you like, up to 20. Each gets its own colour. Aura can only read them, never change them.
+
+> [!NOTE]
+> Work accounts sometimes have these links turned off. Only your company's IT team can allow them.
+
+<br>
+
 ## How it works
 
 Aura runs beside Home Assistant and keeps one connection open to it. When something changes at home, every open screen follows. When you tap a lamp, Aura asks Home Assistant to switch it.
 
 - **Your sign-in stays on the server.** It is never sent to your phone or tablet, and Aura never sees your Home Assistant password.
+- **Your calendar links stay on the server too.** Anyone who has such a link can read the calendar, so Aura never shows it again.
 - **Only what you place in a room can be controlled.** Locks, garage doors, gates and doors only show their state.
 - **It copes when Home Assistant is offline.** You see how things were, the controls pause, and Aura reconnects by itself.
 
@@ -152,7 +171,8 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 
 ## Good to know
 
-- To-do, reminders and notes are saved in Aura and work without Home Assistant. Anyone who can open your Aura can read them.
+- Calendars, to-do, reminders and notes work without Home Assistant. Anyone who can open your Aura can read them.
+- Aura checks your calendars every 15 minutes. Google, Apple and Outlook can take longer to pass on a change.
 - Reminders show up on every open Aura screen. They aren't sent to your phone yet.
 - The weather comes from Home Assistant. If you have more than one weather service, Aura uses the one set in your rooms.
 - Use Home Assistant's IP address. Names ending in `.local` often don't work inside Docker.
@@ -178,13 +198,16 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 <summary><b>For developers</b></summary>
 <br>
 
-Built with React, Three.js and TypeScript. The server uses only what comes with Node.js.
+Built with React, Three.js and TypeScript. The server needs only Node.js and [ical.js](https://github.com/kewisch/ical.js), which reads the calendars.
 
 | File | What it does |
 | :-- | :-- |
 | `src/scene/view.ts` | Live 3D view of a room |
 | `src/HomePage.tsx` | Today page with the clock, weather and your home |
 | `src/Lists.tsx` | To-do, reminders and notes |
+| `src/CalendarPanel.tsx` | Month, agenda and the window for adding calendars |
+| `server/calendars.ts` | Reading calendar links and keeping them up to date |
+| `server/ics.ts` | Time zones and repeating events |
 | `src/day.ts` | How those are stored, checked and changed |
 | `src/designer.ts` | Finds Room Designer and links to it |
 | `src/entities.ts` | What Home Assistant's states mean for a room |

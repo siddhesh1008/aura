@@ -7,6 +7,7 @@ import type { Forecast } from '../src/forecast'
 import { entitiesOf, readHome, type Home } from '../src/home'
 import { allows, isEntityId, type Action, type Entity, type Status } from '../src/protocol'
 import { isWeather, mainWeather } from '../src/weather'
+import { CalendarProblem, createCalendars } from './calendars'
 import { HaLink, redeem, revoke, type Login } from './ha'
 import { toService } from './services'
 import { normalizeUrl } from './url'
@@ -15,7 +16,7 @@ const BODY_MAX = 5_000_000
 class Problem extends Error { constructor(readonly code: number, message: string) { super(message) } }
 
 export function createApi(env: Record<string, string | undefined>) {
-  const dir = env.DATA_DIR || 'data', homeFile = join(dir, 'home.json'), loginFile = join(dir, 'connection.json'), dayFile = join(dir, 'day.json')
+  const dir = env.DATA_DIR || 'data', homeFile = join(dir, 'home.json'), loginFile = join(dir, 'connection.json'), dayFile = join(dir, 'day.json'), calendarFile = join(dir, 'calendars.json')
   mkdirSync(dir, { recursive: true })
   const load = (file: string): unknown => {
     let text: string
@@ -44,6 +45,8 @@ export function createApi(env: Record<string, string | undefined>) {
   const wanted = (id: string) => used.has(id) || id === 'sun.sun' || (!!id && id === forecast.id)
   const all = () => ({ all: true, gone: [], changed: [...(link?.entities.values() ?? [])].filter((e) => wanted(e.id)) })
   setInterval(() => { for (const v of viewers) v.write(': still here\n\n') }, 25_000).unref()
+
+  const calendars = createCalendars(load(calendarFile), (data) => save(calendarFile, data), () => tell('calendars', calendars.view()))
 
   // --- weather ---------------------------------------------------------------
   let forecast: Forecast = { id: '', days: [] }
@@ -101,7 +104,7 @@ export function createApi(env: Record<string, string | undefined>) {
   const routes: Record<string, (req: IncomingMessage, res: ServerResponse, url: URL) => unknown> = {
     'GET /api/live': (req, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
-      res.write(event('home', home) + event('day', day) + event('forecast', forecast) + event('states', all()) + event('status', status()))
+      res.write(event('home', home) + event('day', day) + event('calendars', calendars.view()) + event('forecast', forecast) + event('states', all()) + event('status', status()))
       viewers.add(res)
       req.on('close', () => viewers.delete(res))
       return res
@@ -126,6 +129,11 @@ export function createApi(env: Record<string, string | undefined>) {
       tell('day', day)
       return day
     },
+    'GET /api/events': (_req, _res, { searchParams }) => calendars.events(searchParams.get('from') ?? '', searchParams.get('to') ?? ''),
+    'POST /api/calendars': async (req) => { await calendars.add(await body(req)); return {} },
+    'POST /api/calendars/change': async (req) => { calendars.change(await body(req)); return {} },
+    'POST /api/calendars/remove': async (req) => { calendars.remove(await body(req)); return {} },
+    'POST /api/calendars/refresh': async () => { await calendars.refresh(); return {} },
     'POST /api/act': async (req) => {
       const { entity: id, action } = await body(req) as { entity: string; action: Action }
       const entity = typeof id === 'string' && isEntityId(id) && used.has(id) ? link?.entities.get(id) : undefined
@@ -171,6 +179,7 @@ export function createApi(env: Record<string, string | undefined>) {
     },
   }
 
+  const known = (e: unknown): e is Problem | CalendarProblem => e instanceof Problem || e instanceof CalendarProblem
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const send = (code: number, data: unknown) => { if (!res.headersSent) res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(data)) }
     try {
@@ -183,8 +192,8 @@ export function createApi(env: Record<string, string | undefined>) {
       const data = await route(req, res, url)
       if (data !== res) send(200, data)
     } catch (e) {
-      if (!(e instanceof Problem)) console.error(e)
-      send(e instanceof Problem ? e.code : 500, { error: e instanceof Problem ? e.message : 'Something went wrong in Aura. Its log has the details.' })
+      if (!known(e)) console.error(e)
+      send(known(e) ? e.code : 500, { error: known(e) ? e.message : 'Something went wrong in Aura. Its log has the details.' })
     }
   }
   return Object.assign(handle, { signedIn })

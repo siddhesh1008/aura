@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
+import type { Calendars, CalEvent } from './calendar'
 import { edited, type Day, type Edit } from './day'
 import type { Forecast } from './forecast'
 import type { Home } from './home'
@@ -10,6 +12,7 @@ const HOPE_MS = 4000
 interface State {
   home?: Home
   day?: Day
+  calendars?: Calendars
   /** What the rooms show: reported states, with recent taps on top. */
   entities: Entities
   status?: Status
@@ -59,6 +62,7 @@ export function openLive() {
   }
   on<Home>('home', (home) => set({ home }))
   on<Told>('day', (day) => { told = day; showDay() })
+  on<Calendars>('calendars', (calendars) => set({ calendars }))
   on<Forecast>('forecast', (forecast) => set({ forecast }))
   on<Status>('status', (status) => set({ status }))
   on<{ all: boolean; changed: Entities[string][]; gone: string[] }>('states', ({ all, changed, gone }) => {
@@ -89,6 +93,18 @@ export function editDay(edit: Edit) {
     try { const next = await request<Told>('POST', 'day', edit); if (!told || next.rev > told.rev) told = next } catch (e) { complain(e) }
     doing = doing.filter((x) => x !== edit); showDay()
   })
+}
+
+/** The events between two days. They are asked for again whenever a calendar changes. */
+export function useEvents(from: string, to: string): CalEvent[] {
+  const calendars = useAura((s) => s.calendars), [events, setEvents] = useState<CalEvent[]>([])
+  useEffect(() => {
+    if (!calendars?.list.length) return setEvents([])
+    let over = false
+    request<CalEvent[]>('GET', `events?from=${from}&to=${to}`).then((e) => { if (!over) setEvents(e) }, () => { /* the next change asks again */ })
+    return () => { over = true }
+  }, [calendars, from, to])
+  return events
 }
 
 let saving: Promise<unknown> = Promise.resolve()

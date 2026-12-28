@@ -1,5 +1,7 @@
 import { mdiSnowflake, mdiWeatherCloudy, mdiWeatherFog, mdiWeatherLightning, mdiWeatherNight, mdiWeatherPartlyCloudy, mdiWeatherPouring, mdiWeatherSunny } from '@mdi/js'
 import { useEffect, useState } from 'react'
+import { addDays, allDay, dayKey, eventsOn, inOrder, type CalEvent } from './calendar'
+import { CalendarPanel } from './CalendarPanel'
 import { allLights, Icon, LightsButton, useOffline } from './Controls'
 import { byTime, isDue, untilText, whenText, type Day as Plans } from './day'
 import { useDesigner } from './designer'
@@ -9,7 +11,7 @@ import type { HomeRoom } from './home'
 import { Notes, Reminders, Tasks } from './Lists'
 import { TEMPLATES } from './model'
 import { RoomCanvas, useMood } from './RoomCanvas'
-import { useAura } from './store'
+import { useAura, useEvents } from './store'
 import { SKIES, type Sky } from './weather'
 
 export function useNow() {
@@ -18,10 +20,11 @@ export function useNow() {
   return now
 }
 
-/** The day as a ruler: a tick for every quarter of an hour, and a mark for each of today's reminders. */
-function Ruler({ now, reminders }: { now: Date; reminders: Plans['reminders'] }) {
-  const at = (d: Date) => (d.getHours() * 60 + d.getMinutes()) / 1440, here = at(now)
-  const marks = reminders.map((r) => new Date(r.at)).filter((d) => d.toDateString() === now.toDateString())
+/** The day as a ruler: a tick for every quarter of an hour, a mark for each reminder, and a bar for each event. */
+function Ruler({ now, reminders, events }: { now: Date; reminders: Plans['reminders']; events: CalEvent[] }) {
+  const calendars = useAura((s) => s.calendars?.list), at = (d: Date) => (d.getHours() * 60 + d.getMinutes()) / 1440, here = at(now), midnight = addDays(now, 0), tomorrow = addDays(now, 1)
+  const marks = reminders.map((r) => new Date(r.at)).filter((d) => dayKey(d) === dayKey(now))
+  const bars = eventsOn(events, now).filter((e) => !allDay(e)).map((e) => ({ id: e.id, colour: calendars?.find((c) => c.id === e.calendar)?.colour, from: new Date(e.start) < midnight ? 0 : at(new Date(e.start)), to: new Date(e.end) >= tomorrow ? 1 : at(new Date(e.end)) }))
   return (
     <div className="ruler" aria-hidden="true">
       <div className="ticks">
@@ -29,22 +32,32 @@ function Ruler({ now, reminders }: { now: Date; reminders: Plans['reminders'] })
         {marks.map((d, i) => <s key={i} style={{ left: `${at(d) * 100}%` }} />)}
         <b style={{ left: `${here * 100}%` }} />
       </div>
+      <div className="bars">{bars.map((b) => <i key={b.id} data-colour={b.colour} style={{ left: `${b.from * 100}%`, width: `${(b.to - b.from) * 100}%` }} />)}</div>
       <p className="num">{[0, 6, 12, 18, 24].map((h) => <span key={h}>{String(h).padStart(2, '0')}</span>)}</p>
     </div>
   )
+}
+
+/** Something overdue comes first, then whatever is next: a reminder or an event. */
+function nextUp(now: Date, reminders: Plans['reminders'], events: CalEvent[]) {
+  const first = reminders.toSorted(byTime)[0]
+  if (first && isDue(first, now)) return { due: true, text: first.text, when: whenText(first.at, now) }
+  const coming = events.filter((e) => !allDay(e) && new Date(e.start) > now).sort(inOrder)[0]
+  const next = coming && (!first || Date.parse(coming.start) <= Date.parse(first.at)) ? { text: coming.title, at: coming.start } : first
+  return next && { due: false, text: next.text, when: untilText(next.at, now) }
 }
 
 function Now({ now, plans }: { now: Date; plans: Plans }) {
   const parts = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).formatToParts(now)
   const half = parts.find((p) => p.type === 'dayPeriod')?.value
   const clock = parts.filter((p) => p.type !== 'dayPeriod' && p.value.trim())
-  const next = plans.reminders.toSorted(byTime)[0], left = plans.tasks.filter((t) => !t.done).length
+  const events = useEvents(dayKey(now), dayKey(addDays(now, 7))), next = nextUp(now, plans.reminders, events), left = plans.tasks.filter((t) => !t.done).length
   return (
     <section className="panel now" aria-label="Now">
-      <header><h1>{greeting(now)}</h1><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span></header>
+      <header><h1>{greeting(now)}</h1><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}</span></header>
       <time className="num">{clock.map((p, i) => p.type === 'literal' ? <i key={i}>{p.value.trim()}</i> : p.value)}{half && <small>{half}</small>}</time>
-      <p className="next">{next ? <><b className={isDue(next, now) ? 'late' : undefined}>{isDue(next, now) ? 'Due' : 'Next'}</b> <span>{next.text}</span> <small>{isDue(next, now) ? whenText(next.at, now) : untilText(next.at, now)}</small></> : <span>{left ? `${left} ${left === 1 ? 'task' : 'tasks'} left` : 'Nothing planned'}</span>}</p>
-      <Ruler now={now} reminders={plans.reminders} />
+      <p className="next">{next ? <><b className={next.due ? 'late' : undefined}>{next.due ? 'Due' : 'Next'}</b> <span>{next.text}</span> <small>{next.when}</small></> : <span>{left ? `${left} ${left === 1 ? 'task' : 'tasks'} left` : 'Nothing planned'}</span>}</p>
+      <Ruler now={now} reminders={plans.reminders} events={events} />
     </section>
   )
 }
@@ -90,7 +103,7 @@ function Weather({ now }: { now: Date }) {
     <section className="panel weather" aria-labelledby="weather">
       <header><h2 id="weather">Weather</h2><span>{SKIES[sky].name}</span></header>
       <div className="outside"><Icon path={SIGNS[sky]} /><p className="num">{degrees(e.attrs.temperature)}</p><dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl></div>
-      {!!next.length && <Days days={next.slice(0, 4)} />}
+      {!!next.length && <Days days={next.slice(0, 5)} />}
     </section>
   )
 }
@@ -118,9 +131,11 @@ function YourHome({ rooms }: { rooms: HomeRoom[] }) {
       <header><h2 id="yours">Home</h2><span>{all}</span><LightsButton rooms={rooms} label="whole home" /></header>
       {room ? <a className="look" href={`#/rooms/${room.id}`} aria-label={`Open ${room.room.name}`}><RoomCanvas key={room.id} room={room} mood={mood} pad={0.06} shadows={6} /></a> : <div className="look"><RoomCanvas room={BARE} mood={mood} pad={0.06} shadows={6} /></div>}
       {room ? (
-        <ul className="lines">
-          {rooms.map((r) => <li key={r.id}><button className="memo" aria-pressed={r === room} onClick={() => setChosen(r.id)}><b>{r.room.name}</b><small>{summary(r.items, entities) || 'Nothing connected yet'}</small></button><LightsButton rooms={[r]} label={r.room.name} /></li>)}
-        </ul>
+        <footer>
+          <p><b>{room.room.name}</b><small>{summary(room.items, entities) || 'Nothing connected yet'}</small></p>
+          {rooms.length > 1 && <div className="pick" role="group" aria-label="Room to show">{rooms.map((r) => <button key={r.id} aria-pressed={r === room} aria-label={r.room.name} title={r.room.name} onClick={() => setChosen(r.id)} />)}</div>}
+          <LightsButton rooms={[room]} label={room.room.name} />
+        </footer>
       ) : <FirstRoom />}
     </section>
   )
@@ -130,7 +145,7 @@ export function HomePage({ rooms, plans }: { rooms: HomeRoom[]; plans: Plans }) 
   const now = useNow()
   return (
     <main className="home">
-      <Now now={now} plans={plans} /><Weather now={now} />
+      <Now now={now} plans={plans} /><Weather now={now} /><CalendarPanel now={now} />
       <Tasks tasks={plans.tasks} /><Reminders reminders={plans.reminders} now={now} /><Notes notes={plans.notes} />
       <YourHome rooms={rooms} />
     </main>

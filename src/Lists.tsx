@@ -19,7 +19,7 @@ export function Tasks({ tasks }: { tasks: Day['tasks'] }) {
     say(`Cleared ${gone.length} done ${gone.length === 1 ? 'task' : 'tasks'}.`, { undo: () => { for (const g of gone) editDay({ list: 'tasks', ...g }) } })
   }
   return (
-    <section className="panel" aria-labelledby="tasks">
+    <section className="panel tasks" aria-labelledby="tasks">
       <header><h2 id="tasks">To-do</h2>{!!done.length && <button className="text" onClick={clear}>Clear done</button>}{!!tasks.length && <span className="num">{done.length}/{tasks.length}</span>}</header>
       <ul className="lines">
         {[...open, ...done].map((t) => (
@@ -39,7 +39,7 @@ export function Reminders({ reminders, now }: { reminders: Day['reminders']; now
   const [text, setText] = useState(''), [at, setAt] = useState<string>(), when = at ?? nextHour(now)
   const add = (e: React.FormEvent) => { e.preventDefault(); if (text.trim() && isTime(when)) { editDay({ list: 'reminders', put: { id: newId(), text: text.trim(), at: when } }); setText(''); setAt(undefined) } }
   return (
-    <section className="panel" aria-labelledby="reminders">
+    <section className="panel reminders" aria-labelledby="reminders">
       <header><h2 id="reminders">Reminders</h2>{!!reminders.length && <span className="num">{reminders.length}</span>}</header>
       <ul className="lines">
         {reminders.toSorted(byTime).map((r) => (
@@ -67,7 +67,7 @@ function Editor({ note, onClose, onRemove }: { note: Memo; onClose: () => void; 
   useEffect(() => { const t = setTimeout(save, 700); return () => clearTimeout(t) }, [text])
   useEffect(() => { addEventListener('pagehide', save); return () => { removeEventListener('pagehide', save); save() } }, [])
   return (
-    <section className="panel" aria-label="Note">
+    <section className="panel notes" aria-label="Note">
       <header><button className="text" onClick={onClose}><Icon path={mdiArrowLeft} />All notes</button><button className="icon" aria-label="Remove note" onClick={() => { saved.current = latest.current; onRemove() }}><Icon path={mdiDelete} /></button></header>
       <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} maxLength={NOTE_MAX} placeholder="Write anything" aria-label="Note text" />
     </section>
@@ -78,7 +78,7 @@ export function Notes({ notes }: { notes: Day['notes'] }) {
   const [open, setOpen] = useState<Memo>()
   if (open) return <Editor key={open.id} note={open} onClose={() => setOpen(undefined)} onRemove={() => { const i = notes.findIndex((n) => n.id === open.id); if (i >= 0) remove('notes', notes[i], i, 'Note removed.'); setOpen(undefined) }} />
   return (
-    <section className="panel" aria-labelledby="notes">
+    <section className="panel notes" aria-labelledby="notes">
       <header><h2 id="notes">Notes</h2>{!!notes.length && <span className="num">{notes.length}</span>}</header>
       <ul className="lines">
         {notes.toSorted((a, b) => b.edited - a.edited).map((n) => {

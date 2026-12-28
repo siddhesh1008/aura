@@ -8,6 +8,12 @@ import type { HomeRoom } from './home'
 
 export const Icon = ({ path }: { path: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>
 
+/** Commits when the field is left or Enter is pressed, so half-typed text is never saved. */
+export function Field({ id, value, onCommit, check, ...rest }: { id: string; value: string; onCommit: (v: string) => void; check?: (v: string) => boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'id'>) {
+  const [draft, setDraft] = useState<string>(), text = draft ?? value, bad = !!check && !check(text.trim())
+  return <input {...rest} id={id} value={text} aria-invalid={bad} autoComplete="off" spellCheck={false} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} onBlur={() => { if (draft !== undefined && !bad && draft.trim() !== value) onCommit(draft.trim()); if (!bad) setDraft(undefined) }} />
+}
+
 /** Previews while dragging, and sends once on release. */
 function Slider({ label, value, kind, id }: { label: string; value: number; kind: 'brightness' | 'volume' | 'position'; id: string }) {
   const input = useRef<HTMLInputElement>(null), [drag, setDrag] = useState<number>()
