@@ -36,6 +36,13 @@ test('reads a room from a link, and refuses half a link', () => {
   expect(() => parseLink('')).toThrow()
 })
 
+test('knows the gaming chair and the 3D printer', () => {
+  const { room } = TEMPLATES.Bedroom(), printer = { ...makeItem('printer'), variant: 'solo', entity: 'light.x2d_chamber_light' }
+  const { design, skipped } = parseLink(Buffer.from(JSON.stringify({ app: 'room-designer', version: 1, presets: [{ name: 'Workshop', room, items: [makeItem('gamingChair'), printer] }] })).toString('base64url'))
+  expect(skipped).toBe(0)
+  expect(design.items.map((i) => [i.type, i.variant, i.entity])).toEqual([['gamingChair', undefined, ''], ['printer', 'solo', 'light.x2d_chamber_light']])
+})
+
 test('updating a room keeps devices only where it is sure', () => {
   const item = (type: 'tableLamp' | 'tv', id: string, entity = '') => ({ ...makeItem(type), id, entity }), { room } = TEMPLATES.Bedroom()
   const old = { id: 'den', room: { ...room, weather: 'weather.home' }, items: [item('tableLamp', 'a', 'light.a'), item('tableLamp', 'b', 'light.b'), item('tv', 'c', 'media_player.c')] }
