@@ -172,3 +172,14 @@ test('keeps tasks, reminders and notes, and tells every screen', async () => {
   await vi.waitFor(() => expect(again.text).toContain('event: day'))
   expect(JSON.parse(again.text.match(/event: day\ndata: (.*)/)![1])).toEqual({ rev: 0, tasks: [{ id: 't1', text: 'Pay rent', done: true }], reminders: [{ id: 'r1', text: 'Bins out', at: '2026-12-28T18:00' }], notes: [{ id: 'n1', text: 'Lisbon\nin March', edited: 5 }] })
 })
+
+test('refuses furniture it doesn’t know instead of dropping it', async () => {
+  const { ask, dir } = await aura(), home = testHome()
+  await ask('PUT', 'home', home)
+  const before = readFileSync(join(dir, 'home.json'), 'utf8')
+  const newer = { ...home, rooms: home.rooms.map((r, n) => (n ? r : { ...r, items: [...r.items, { ...r.items[0], id: 'new', type: 'hoverboard' }] })) }
+  const res = await ask('PUT', 'home', newer)
+  expect(res.status).toBe(409)
+  expect((await res.json() as any).error).toContain('Not saved')
+  expect(readFileSync(join(dir, 'home.json'), 'utf8')).toBe(before)
+})
