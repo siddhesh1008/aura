@@ -1,6 +1,6 @@
 import { mdiArrowDown, mdiArrowUp, mdiDelete } from '@mdi/js'
 import { useEffect, useRef, useState } from 'react'
-import { Icon } from './Controls'
+import { Field, Icon } from './Controls'
 import { designerUrl, useDesigner } from './designer'
 import { FILE_MAX, freeId, parseFile, type Home, type HomeRoom } from './home'
 import { connectable, suggest, type HaEntity } from './match'
@@ -35,12 +35,6 @@ function Connection() {
       {error ? <small className="bad" role="alert">{error}</small> : <small>You sign in on Home Assistant’s own page. Aura never sees your password.</small>}
     </form>
   )
-}
-
-/** Commits when the field is left or Enter is pressed, so half-typed text is never saved. */
-function Field({ id, value, onCommit, check, ...rest }: { id: string; value: string; onCommit: (v: string) => void; check?: (v: string) => boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'id'>) {
-  const [draft, setDraft] = useState<string>(), text = draft ?? value, bad = !!check && !check(text.trim())
-  return <input {...rest} id={id} value={text} aria-invalid={bad} autoComplete="off" spellCheck={false} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} onBlur={() => { if (draft !== undefined && !bad && draft.trim() !== value) onCommit(draft.trim()); if (!bad) setDraft(undefined) }} />
 }
 
 function RoomSetup({ room, index, count, known }: { room: HomeRoom; index: number; count: number; known: HaEntity[] }) {

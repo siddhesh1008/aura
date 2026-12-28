@@ -1,5 +1,6 @@
 import { designerUrl } from './designer'
 import { expect, test } from 'vitest'
+import { dayKey, eventsOn, monthGrid } from './calendar'
 import { edited, isDue, nextHour, NO_DAY, untilText, whenText } from './day'
 import { testHome } from './fixture'
 import { colourOf, isOn, moodOf, reading, skyOf } from './entities'
@@ -110,4 +111,15 @@ test('says when a reminder is', () => {
   expect(whenText('2027-01-20T09:00', now)).toContain('2027')
   expect(isDue({ id: 'r', text: 'x', at: '2026-12-28T17:12' }, now)).toBe(true)
   expect(isDue({ id: 'r', text: 'x', at: '2026-12-28T17:13' }, now)).toBe(false)
+})
+
+test('puts events on the right days', () => {
+  const ev = (title: string, start: string, end: string) => ({ id: title, calendar: 'c', title, place: '', start, end }), names = (d: number) => eventsOn(all, new Date(2026, 11, d)).map((x) => x.title)
+  const all = [ev('Late', '2026-12-28T22:00:00', '2026-12-29T01:00:00'), ev('Midnight', '2026-12-28T20:00:00', '2026-12-29T00:00:00'), ev('Trip', '2026-12-28', '2026-12-30'), ev('Alarm', '2026-12-29T00:00:00', '2026-12-29T00:00:00')]
+  expect(names(27)).toEqual([])
+  expect(names(28)).toEqual(['Trip', 'Midnight', 'Late'])
+  expect(names(29)).toEqual(['Trip', 'Late', 'Alarm'])
+  expect(names(30)).toEqual([])
+  expect(monthGrid(new Date(2026, 11, 28), 1).map(dayKey)).toMatchObject({ 0: '2026-11-30', 1: '2026-12-01', 41: '2027-01-10' })
+  expect(dayKey(monthGrid(new Date(2026, 10, 1), 0)[0])).toBe('2026-11-01')
 })
