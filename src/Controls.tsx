@@ -101,7 +101,7 @@ export function shortName(name: string, room: string) {
   const rest = name.toLowerCase().startsWith(`${room.toLowerCase()} `) ? name.slice(room.length + 1) : name
   return rest.charAt(0).toUpperCase() + rest.slice(1)
 }
-export const useOffline = () => useAura((s) => s.space === 'home' && (!s.linked || !s.status?.online))
+export const useOffline = () => useAura((s) => !s.linked || !s.status?.online)
 
 function Device({ item, room }: { item: Item; room: string }) {
   const e = useAura((s) => s.entities[item.entity]), offline = useOffline()
@@ -120,6 +120,6 @@ const ORDER = ['light', 'switch', 'input_boolean', 'media_player', 'climate', 'c
 export function Devices({ room }: { room: HomeRoom }) {
   const rank = (i: Item) => { const n = ORDER.indexOf(domainOf(i.entity)); return n < 0 ? ORDER.length : n }
   const items = [...new Map(room.items.filter((i) => i.entity).map((i) => [i.entity, i])).values()].sort((a, b) => rank(a) - rank(b))
-  if (!items.length) return <p className="hint">Nothing in this room is connected yet. <a href={`#/${useAura.getState().space}/setup`}>Match its devices in Setup</a></p>
+  if (!items.length) return <p className="hint">Nothing in this room is connected yet. <a href="#/home/setup">Match its devices in Setup</a></p>
   return <ul className="devices">{items.map((i) => <li key={i.entity}><Device item={i} room={room.room.name} /></li>)}</ul>
 }

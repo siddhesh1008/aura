@@ -89,16 +89,15 @@ function RoomSetup({ room, index, count, known }: { room: HomeRoom; index: numbe
 const DAYLIGHT: [Home['daylight'], string][] = [['auto', 'Follow the sun'], ['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night']]
 
 export function Setup({ result }: { result: string }) {
-  const { home, space, status, entities } = useAura(), file = useRef<HTMLInputElement>(null), online = !!status?.online
+  const { home, status } = useAura(), file = useRef<HTMLInputElement>(null), online = !!status?.online
   const [known, setKnown] = useState<HaEntity[]>([])
-  useEffect(() => { if (space === 'home' && online) request<HaEntity[]>('GET', 'entities').then(setKnown, () => {}) }, [space, online])
+  useEffect(() => { if (online) request<HaEntity[]>('GET', 'entities').then(setKnown, () => {}) }, [online])
   useEffect(() => {
     if (!result) return
     if (result === 'connected') say('Home Assistant is connected.'); else say('The sign-in didn’t finish. Please try again.', { bad: true })
     history.replaceState(null, '', '#/home/setup')
   }, [result])
   if (!home) return null
-  const list = space === 'demo' ? Object.values(entities).map(({ id, name }) => ({ id, name })) : known
 
   const bring = async (files: File[]) => {
     const problems: string[] = [], fresh: HomeRoom[] = []
@@ -117,12 +116,12 @@ export function Setup({ result }: { result: string }) {
     <main className="setup">
       <h1>Setup</h1>
       <section>
-        <h2>{space === 'demo' ? 'Devices' : 'Home Assistant'}</h2>
-        {space === 'demo' ? <div className="connection"><p><b>Pretend devices</b><small>Try anything here. It all resets when you reload the page.</small></p><a className="button primary" href="#/home">Use my home</a></div> : <Connection />}
+        <h2>Home Assistant</h2>
+        <Connection />
       </section>
       <section>
         <h2>Rooms</h2>
-        {home.rooms.map((r, n) => <RoomSetup key={r.id} room={r} index={n} count={home.rooms.length} known={list} />)}
+        {home.rooms.map((r, n) => <RoomSetup key={r.id} room={r} index={n} count={home.rooms.length} known={known} />)}
         <div className="bring" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void bring([...e.dataTransfer.files]) }}>
           <button className={home.rooms.length ? '' : 'primary'} onClick={() => file.current?.click()}>Add rooms from a file</button>
           <input ref={file} type="file" hidden multiple accept=".json,application/json" aria-label="Room files" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; void bring(files) }} />
@@ -133,7 +132,7 @@ export function Setup({ result }: { result: string }) {
         <h2>Daylight</h2>
         <div className="segments" role="group" aria-label="Daylight">{DAYLIGHT.map(([v, text]) => <button key={v} aria-pressed={home.daylight === v} onClick={() => change((h) => ({ ...h, daylight: v as 'auto' | Mood }))}>{text}</button>)}</div>
       </section>
-      <datalist id="aura-weather">{list.filter((e) => isWeather(e.id)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</datalist>
+      <datalist id="aura-weather">{known.filter((e) => isWeather(e.id)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</datalist>
     </main>
   )
 }

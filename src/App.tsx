@@ -2,51 +2,24 @@ import { mdiCog, mdiLightbulbGroupOff, mdiLightbulbGroup } from '@mdi/js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Arrival } from './Arrival'
 import { Devices, Icon, useOffline } from './Controls'
-import { sampleHome, Demo } from './demo'
 import { degrees, isOn, lightsIn, missing, reading, summary } from './entities'
-import { entitiesOf, type HomeRoom } from './home'
+import type { HomeRoom } from './home'
 import { CATALOG, type Item } from './model'
-import { canSwitch, domainOf, type Entities } from './protocol'
-import { lookOf, RoomCanvas, useMood } from './RoomCanvas'
-import { RoomView, type Spot } from './scene/view'
+import { canSwitch, domainOf } from './protocol'
+import { RoomCanvas, useMood } from './RoomCanvas'
+import type { RoomView, Spot } from './scene/view'
 import { Setup } from './Setup'
-import { act, enter, useAura, type Space } from './store'
+import { act, openLive, useAura } from './store'
 import { SKIES, SKY_NAMES } from './weather'
 
-const START = 'aura-start'
 const useHash = () => {
   const [hash, setHash] = useState(location.hash)
   useEffect(() => { const on = () => setHash(location.hash); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
   return hash
 }
 
-/** The start page: the real home, or a demo that needs no setup. */
-function Welcome() {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const home = sampleHome(), room = home.rooms[0]
-    let states: Entities = {}, view: RoomView
-    const demo = new Demo((e) => { states = e }); demo.use(entitiesOf(home)); demo.stop()
-    try { view = new RoomView(canvas.current!, room, { pad: 0.1, shadows: 6 }) } catch { return }
-    view.setLook(lookOf(room, states, 'dusk'))
-    return () => view.destroy()
-  }, [])
-  return (
-    <main className="welcome">
-      <div>
-        <h1>Aura</h1>
-        <p>Your rooms in 3D, showing what’s on right now. Tap a lamp to switch it.</p>
-        <a className="choice primary" href="#/home"><b>Use my home</b><span>Connect Home Assistant and add your rooms</span></a>
-        <a className="choice" href="#/demo"><b>Try the demo</b><span>Three sample rooms with pretend devices, and nothing to set up</span></a>
-      </div>
-      <canvas ref={canvas} role="img" aria-label="A living room at dusk, lit by two lamps" />
-    </main>
-  )
-}
-
 function Banner({ setup }: { setup: boolean }) {
-  const { space, linked, status, home } = useAura()
-  if (space === 'demo') return null
+  const { linked, status, home } = useAura()
   if (!linked) return <p className="banner warn" role="status">Aura’s server can’t be reached. Trying again.</p>
   if (!status || !home || status.online) return null
   if (!status.configured) return setup ? null : <p className="banner warn"><span>Home Assistant isn’t connected</span><a href="#/home/setup">Connect</a></p>
@@ -69,7 +42,7 @@ function Clock() {
   return <><time>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span></>
 }
 
-function Overview({ rooms, space }: { rooms: HomeRoom[]; space: Space }) {
+function Overview({ rooms }: { rooms: HomeRoom[] }) {
   const entities = useAura((s) => s.entities), mood = useMood()
   const weather = rooms.map((r) => entities[r.room.weather ?? '']).find((e) => e && !missing(e)), sky = SKY_NAMES.find((s) => SKIES[s].states.includes(weather?.state ?? ''))
   const on = allLights(rooms).filter((id) => isOn(entities[id])).length
@@ -79,7 +52,7 @@ function Overview({ rooms, space }: { rooms: HomeRoom[]; space: Space }) {
       <ul className="rooms">
         {rooms.map((r) => (
           <li key={r.id}>
-            <a href={`#/${space}/${r.id}`} aria-label={`Open ${r.room.name}`}><RoomCanvas room={r} mood={mood} /></a>
+            <a href={`#/home/${r.id}`} aria-label={`Open ${r.room.name}`}><RoomCanvas room={r} mood={mood} /></a>
             <div><p><b>{r.room.name}</b><small>{summary(r.items, entities)}</small></p><LightsButton rooms={[r]} label={r.room.name} /></div>
           </li>
         ))}
@@ -150,37 +123,30 @@ function Note() {
 
 export function App() {
   const hash = useHash(), [path, result = ''] = hash.replace(/^#\/?/, '').split('?'), [first, page = ''] = path.split('/')
-  const arriving = first === 'add', space: Space | undefined = arriving ? 'home' : first === 'demo' || first === 'home' ? first : undefined
+  const arriving = first === 'add'
   const { home, linked } = useAura(), mood = useMood()
   const room = useMemo(() => arriving ? undefined : home?.rooms.find((r) => r.id === page), [home, page, arriving])
 
-  useEffect(() => {
-    let start: string | null = null
-    try { if (space === 'home') localStorage.setItem(START, 'home'); start = localStorage.getItem(START) } catch { /* storage is blocked: always show the choice */ }
-    // Opening Aura without a link goes straight to the real home once it has been chosen.
-    if (!hash && start === 'home') location.replace('#/home'); else enter(space)
-  }, [hash, space])
+  useEffect(openLive, [])
   useEffect(() => {
     if (!result) useAura.setState({ note: undefined })
     document.querySelector('nav div [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
   }, [page])
-  useEffect(() => { document.documentElement.dataset.mood = space ? mood : 'dusk' }, [mood, space])
+  useEffect(() => { document.documentElement.dataset.mood = mood }, [mood])
 
-  if (!space) return <Welcome />
   const setup = !arriving && (page === 'setup' || (home && !home.rooms.length))
   return (
     <div className="app">
       <nav aria-label="Rooms">
-        <a className="brand" href="#/" aria-label="Aura start page">Aura</a>
+        <a className="brand" href="#/home" aria-label="Aura, all rooms">Aura</a>
         <div>
-          {!!home?.rooms.length && <a href={`#/${space}`} aria-current={!room && !setup && !arriving ? 'page' : undefined}>All rooms</a>}
-          {home?.rooms.map((r) => <a key={r.id} href={`#/${space}/${r.id}`} aria-current={r === room ? 'page' : undefined}>{r.room.name}</a>)}
+          {!!home?.rooms.length && <a href="#/home" aria-current={!room && !setup && !arriving ? 'page' : undefined}>All rooms</a>}
+          {home?.rooms.map((r) => <a key={r.id} href={`#/home/${r.id}`} aria-current={r === room ? 'page' : undefined}>{r.room.name}</a>)}
         </div>
-        {space === 'demo' && <p className="demo"><b>Demo</b><a href="#/home">Use my home</a></p>}
-        <a className="icon" href={`#/${space}/setup`} aria-label="Setup" aria-current={setup ? 'page' : undefined}><Icon path={mdiCog} /></a>
+        <a className="icon" href="#/home/setup" aria-label="Setup" aria-current={setup ? 'page' : undefined}><Icon path={mdiCog} /></a>
       </nav>
       <Banner setup={!!setup} />
-      {!home ? <main className="waiting">{linked && <p>Opening your home.</p>}</main> : arriving ? <Arrival data={page} /> : setup ? <Setup result={result} /> : room ? <RoomPage key={room.id} room={room} /> : <Overview rooms={home.rooms} space={space} />}
+      {!home ? <main className="waiting">{linked && <p>Opening your home.</p>}</main> : arriving ? <Arrival data={page} /> : setup ? <Setup result={result} /> : room ? <RoomPage key={room.id} room={room} /> : <Overview rooms={home.rooms} />}
       <Note />
     </div>
   )

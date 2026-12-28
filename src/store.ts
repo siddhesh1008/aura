@@ -1,14 +1,11 @@
 import { create } from 'zustand'
-import { Demo, sampleHome } from './demo'
-import { entitiesOf, type Home } from './home'
+import type { Home } from './home'
 import { applied, type Action, type Entities, type Status } from './protocol'
 
-export type Space = 'demo' | 'home'
 /** How long to show what a tap should do before believing Home Assistant's own state again. */
 const HOPE_MS = 4000
 
 interface State {
-  space?: Space
   home?: Home
   /** What the rooms show: reported states, with recent taps on top. */
   entities: Entities
@@ -42,11 +39,12 @@ export async function request<T>(method: string, path: string, data?: unknown): 
   return answer
 }
 
-let demo: Demo | undefined
 let live: EventSource | undefined
 let again: ReturnType<typeof setTimeout> | undefined
 
-function openLive() {
+/** Follows the home on Aura's server for as long as the page is open. */
+export function openLive() {
+  if (live && live.readyState !== EventSource.CLOSED) return
   live = new EventSource('/api/live')
   const on = <T,>(name: string, use: (data: T) => void) => live!.addEventListener(name, (e) => use(JSON.parse((e as MessageEvent).data)))
   live.onopen = () => set({ linked: true })
@@ -66,25 +64,10 @@ function openLive() {
   })
 }
 
-/** Opens the demo or the real home. The two never share anything. */
-export function enter(space?: Space) {
-  if (get().space === space) return
-  demo?.stop(); demo = undefined
-  live?.close(); live = undefined; clearTimeout(again)
-  ;[...hopes.keys()].forEach(forget); reported = {}
-  set({ space, home: undefined, entities: {}, status: undefined, linked: true, note: undefined })
-  if (space === 'demo') {
-    const home = sampleHome()
-    demo = new Demo((e) => { reported = e; show() })
-    demo.use(entitiesOf(home)); set({ home })
-  } else if (space === 'home') openLive()
-}
-
 /** Shows a change while a slider is still being dragged. */
 export function preview(id: string, action: Action) { clearTimeout(hopes.get(id)?.timer); hopes.set(id, { actions: [action] }); show() }
 
 export async function act(id: string, action: Action) {
-  if (demo) { forget(id); return demo.act(id, action) }
   const hope = { actions: [action], timer: setTimeout(() => { if (hopes.get(id) === hope) { hopes.delete(id); show() } }, HOPE_MS) }
   forget(id); hopes.set(id, hope); show()
   try { await request('POST', 'act', { entity: id, action }) } catch (e) { if (hopes.get(id) === hope) { forget(id); show() } complain(e) }
@@ -93,7 +76,6 @@ export async function act(id: string, action: Action) {
 let saving: Promise<unknown> = Promise.resolve()
 export function saveHome(home: Home) {
   set({ home })
-  if (demo) { demo.use(entitiesOf(home)); return }
   // One at a time, so an older save never lands on top of a newer one.
   saving = saving.then(() => request('PUT', 'home', home)).catch(complain)
 }

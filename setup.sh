@@ -108,7 +108,7 @@ printf '\n%sReady.%s Open Aura here:\n\n' "$B" "$N"
 echo "  On this computer:       http://localhost:$PORT"
 [ -n "${IP:-}" ] && echo "  On a phone or tablet:   http://$IP:$PORT"
 [ -n "$PASSWORD" ] && printf '\n  When it asks, any username works with your password.\n'
-printf '\n  Choose “Try the demo” to look around, or “Use my home” to connect Home Assistant.\n'
+printf '\n  Next, connect Home Assistant and add your rooms.\n'
 printf '  To stop Aura:   bash stop.sh\n  To update it:   bash update.sh\n\n'
 if [ -t 1 ] && [ -z "${SSH_CONNECTION:-}" ]; then
   if [ "$(uname)" = Darwin ]; then open "http://localhost:$PORT"; elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && has xdg-open; then xdg-open "http://localhost:$PORT" >/dev/null 2>&1; fi
