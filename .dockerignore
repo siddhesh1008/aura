@@ -16,6 +16,7 @@ dist
 docs
 *.log
 *.sh
+*.ps1
 *.command
 .DS_Store
 .aura.pid

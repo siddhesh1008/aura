@@ -1,3 +1,6 @@
+# A fixed name, so your rooms are found again whatever the folder is called.
+name: aura
+
 services:
   aura:
     build: .
@@ -14,6 +17,16 @@ services:
       # Optional. Set both to connect without signing in through the browser.
       HA_URL: ${HA_URL:-}
       HA_TOKEN: ${HA_TOKEN:-}
+
+  # Room Designer, where you draw your rooms. Aura works without it.
+  designer:
+    build:
+      context: .
+      dockerfile: designer.Dockerfile
+    image: aura-designer
+    restart: unless-stopped
+    ports:
+      - "5183:80"
 
 volumes:
   aura-data:

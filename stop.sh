@@ -12,6 +12,6 @@ if [ -f .aura.pid ]; then
 fi
 if command -v docker >/dev/null 2>&1; then
   D=(docker); docker info >/dev/null 2>&1 || D=(sudo docker)
-  if [ -n "$("${D[@]}" compose ps -q aura 2>/dev/null)" ]; then "${D[@]}" compose stop && stopped=yes; fi
+  if [ -n "$("${D[@]}" compose ps -q 2>/dev/null)" ]; then "${D[@]}" compose stop && stopped=yes; fi
 fi
-if [ -n "$stopped" ]; then echo 'Aura has stopped. Your rooms are kept. Run bash setup.sh to start it again.'; else echo 'Aura wasn’t running.'; fi
+if [ -n "$stopped" ]; then echo 'Aura has stopped. Your rooms are kept. Run bash "'"$PWD"'/setup.sh" to start it again.'; else echo 'Aura wasn’t running.'; fi
