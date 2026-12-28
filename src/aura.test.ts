@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { sampleHome } from './demo'
+import { testHome } from './fixture'
 import { colourOf, isOn, moodOf, reading, skyOf } from './entities'
 import { entitiesOf, freeId, parseFile, parseLink, readHome, updated } from './home'
 import { makeItem, TEMPLATES } from './model'
@@ -8,9 +8,9 @@ import { allows, type Entity } from './protocol'
 const e = (id: string, state: string, attrs = {}): Entity => ({ id, name: id, state, attrs })
 
 test('a home survives being saved and read', () => {
-  const home = sampleHome()
+  const home = testHome()
   expect(readHome(JSON.parse(JSON.stringify(home)))).toEqual(home)
-  expect(entitiesOf(home).size).toBeGreaterThan(12)
+  expect(entitiesOf(home).size).toBe(5)
 })
 
 test('reads Room Designer files, using the preset’s name', () => {

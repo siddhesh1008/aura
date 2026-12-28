@@ -8,7 +8,7 @@
 
 A dashboard on top of Home Assistant that shows your rooms as they are right now:<br>every light, colour, blind and radiator, with your weather outside the window.
 
-[Watch the demo](#see-it-in-action) &nbsp;·&nbsp; [Get started](#get-started) &nbsp;·&nbsp; [Connect your home](#connect-your-home) &nbsp;·&nbsp; [How it works](#how-it-works)
+[See it in action](#see-it-in-action) &nbsp;·&nbsp; [Get started](#get-started) &nbsp;·&nbsp; [Connect your home](#connect-your-home) &nbsp;·&nbsp; [How it works](#how-it-works)
 
 </div>
 
@@ -18,30 +18,11 @@ A dashboard on top of Home Assistant that shows your rooms as they are right now
 
 <div align="center">
 
-<img src="docs/demo.webp" width="100%" alt="Demo: from an overview of three rooms at night, the living room opens. Taps switch on the ceiling light, switch off the floor lamp and turn on the TV. A lamp turns violet, then warm white again. The room is dragged around to see it from another side. Back on the overview, one button turns every light off and on.">
+<img src="docs/demo.webp" width="100%" alt="From an overview of three rooms at night, the living room opens. Taps switch on the ceiling light, switch off the floor lamp and turn on the TV. A lamp turns violet, then warm white again. The room is dragged around to see it from another side. Back on the overview, one button turns every light off and on.">
 
 <sub>Tapping lamps, changing colours and turning the room around, in 22 seconds.</sub>
 
 </div>
-
-<br>
-
-## Two ways in
-
-<div align="center">
-
-<img src="docs/screen-start.webp" width="82%" alt="Aura's first screen, with the choices Use my home and Try the demo beside a 3D living room">
-
-</div>
-
-<br>
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><b>Try the demo</b><br>Three sample rooms with pretend devices. There is nothing to set up, and it never touches your home.</td>
-    <td width="50%" valign="top"><b>Use my home</b><br>Your own rooms, connected to your Home Assistant.</td>
-  </tr>
-</table>
 
 <br>
 
@@ -128,7 +109,7 @@ Then open **http://localhost:8099**. To change the port or set a password, copy 
 
 ## Connect your home
 
-1. Choose **Use my home** and enter your Home Assistant address, such as `http://192.168.1.20:8123`. Then sign in on Home Assistant's own page.
+1. Open Aura and enter your Home Assistant address, such as `http://192.168.1.20:8123`. Then sign in on Home Assistant's own page.
 2. In [Room Designer](https://github.com/siddhesh1008/room-designer), choose **Add to Aura** and enter Aura's address. Aura opens and asks before adding the room.
 3. In the room's settings, choose **Match by name**. Check each device, and you're done.
 
@@ -168,7 +149,6 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 - Use Home Assistant's IP address. Names ending in `.local` often don't work inside Docker.
 - To change the furniture in a room, edit it in Room Designer and choose **Add to Aura** again, then **Update room**. Devices stay connected where Aura can tell which is which.
 - You can also add rooms from files. In Room Designer, open **Presets** and choose **Download**.
-- Changes you make in the demo are gone when you reload the page.
 - The password isn't encrypted if you open Aura over plain HTTP.
 - To move to another computer, connect it there and add your rooms again.
 
@@ -195,7 +175,6 @@ Built with React, Three.js and TypeScript. The server uses only what comes with 
 | :-- | :-- |
 | `src/scene/view.ts` | Live 3D view of a room |
 | `src/entities.ts` | What Home Assistant's states mean for a room |
-| `src/demo.ts` | Sample rooms and pretend devices |
 | `src/home.ts` | Reading and checking room files |
 | `server/ha.ts` | Connection to Home Assistant |
 | `server/api.ts` | Sign-in, live updates and saving |

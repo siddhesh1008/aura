@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { WebSocketServer } from 'ws'
-import { sampleHome } from '../src/demo'
+import { testHome } from '../src/fixture'
 import { createApi } from './api'
 import { toService } from './services'
 
@@ -63,7 +63,7 @@ const online = (ask: Awaited<ReturnType<typeof aura>>['ask']) => vi.waitFor(asyn
 
 test('switches a placed lamp and hears back, without leaking anything else', async () => {
   const ha = await fakeHa(), { ask, watch } = await aura({ HA_URL: ha.url, HA_TOKEN: 'secret-token' })
-  expect((await ask('PUT', 'home', sampleHome())).status).toBe(200)
+  expect((await ask('PUT', 'home', testHome())).status).toBe(200)
   await online(ask)
   const seen = await watch()
   expect((await ask('POST', 'act', { entity: LAMP, action: { do: 'brightness', pct: 40 } })).status).toBe(200)
@@ -75,7 +75,7 @@ test('switches a placed lamp and hears back, without leaking anything else', asy
 
 test('refuses devices that aren’t placed, doors, bad values and other sites', async () => {
   const ha = await fakeHa(), { ask } = await aura({ HA_URL: ha.url, HA_TOKEN: 't' }), on = { do: 'power', on: true }
-  await ask('PUT', 'home', sampleHome()); await online(ask)
+  await ask('PUT', 'home', testHome()); await online(ask)
   expect((await ask('POST', 'act', { entity: 'light.not_placed', action: on })).status).toBe(404)
   expect((await ask('POST', 'act', { entity: 'binary_sensor.home_office_door', action: on })).status).toBe(403)
   expect((await ask('POST', 'act', { entity: LAMP, action: { do: 'brightness', pct: 900 } })).status).toBe(400)
@@ -100,7 +100,7 @@ test('signs in through the browser, keeps the token on the server and survives a
 
 test('keeps the last state while Home Assistant is away, then reconnects', async () => {
   const ha = await fakeHa(), { ask, watch } = await aura({ HA_URL: ha.url, HA_TOKEN: 't' })
-  await ask('PUT', 'home', sampleHome()); await online(ask)
+  await ask('PUT', 'home', testHome()); await online(ask)
   ha.stop()
   await vi.waitFor(async () => expect((await ask('POST', 'act', { entity: LAMP, action: { do: 'power', on: true } })).status).toBe(502))
   const seen = await watch()
