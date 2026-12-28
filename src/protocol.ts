@@ -47,6 +47,7 @@ export const ATTRS = [
   'brightness', 'rgb_color', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin', 'supported_color_modes',
   'current_temperature', 'temperature', 'target_temp_step', 'min_temp', 'max_temp', 'hvac_action', 'hvac_modes',
   'volume_level', 'media_title', 'media_artist', 'current_position', 'device_class', 'unit_of_measurement', 'temperature_unit', 'elevation',
+  'humidity', 'wind_speed', 'wind_speed_unit',
 ]
 
 /** The state an action should lead to. Shown at once, until Home Assistant reports the real one. */

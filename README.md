@@ -4,9 +4,9 @@
 
 # Aura
 
-**Your home as live 3D rooms. Tap a lamp, and the real one switches.**
+**Your day and your home on one screen. Tap a lamp in a live 3D room, and the real one switches.**
 
-A dashboard on top of Home Assistant that shows your rooms as they are right now:<br>every light, colour, blind and radiator, with your weather outside the window.
+A dashboard with your to-do list, reminders, notes and weather, on top of Home Assistant.<br>It shows your rooms as they are right now: every light, colour, blind and radiator.
 
 [See it in action](#see-it-in-action) &nbsp;·&nbsp; [Get started](#get-started) &nbsp;·&nbsp; [Connect your home](#connect-your-home) &nbsp;·&nbsp; [How it works](#how-it-works)
 
@@ -23,6 +23,20 @@ A dashboard on top of Home Assistant that shows your rooms as they are right now
 <sub>Tapping lamps, changing colours and turning the room around, in 22 seconds.</sub>
 
 </div>
+
+<br>
+
+## Your day, at a glance
+
+<div align="center">
+
+<img src="docs/screen-home.webp" width="100%" alt="The Today page, near-black with mint accents: a large clock above a ruler of the day, the weather with a four-day forecast, a to-do list, reminders, notes, and a live 3D living room at night with a list of rooms">
+
+</div>
+
+<br>
+
+The time, the weather, your to-do list, reminders and notes, next to your home as it is right now. Add something on your phone and it shows up on the tablet on the wall.
 
 <br>
 
@@ -110,7 +124,7 @@ Then open **http://localhost:8099**. To change the port or set a password, copy 
 ## Connect your home
 
 1. Open Aura and enter your Home Assistant address, such as `http://192.168.1.20:8123`. Then sign in on Home Assistant's own page.
-2. In [Room Designer](https://github.com/siddhesh1008/room-designer), choose **Add to Aura** and enter Aura's address. Aura opens and asks before adding the room.
+2. Start [Room Designer](https://github.com/siddhesh1008/room-designer), then choose **Add a room** in Aura. Design your room and choose **Add to Aura**. Aura opens and asks before adding the room.
 3. In the room's settings, choose **Match by name**. Check each device, and you're done.
 
 > [!IMPORTANT]
@@ -128,14 +142,6 @@ In Home Assistant, go to **Settings**, then **Dashboards**, and add a **Webpage*
 
 ## How it works
 
-<div align="center">
-
-<img src="docs/screen-home.webp" width="82%" alt="The overview: the time, the weather and three rooms side by side at night">
-
-</div>
-
-<br>
-
 Aura runs beside Home Assistant and keeps one connection open to it. When something changes at home, every open screen follows. When you tap a lamp, Aura asks Home Assistant to switch it.
 
 - **Your sign-in stays on the server.** It is never sent to your phone or tablet, and Aura never sees your Home Assistant password.
@@ -146,6 +152,9 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 
 ## Good to know
 
+- To-do, reminders and notes are saved in Aura and work without Home Assistant. Anyone who can open your Aura can read them.
+- Reminders show up on every open Aura screen. They aren't sent to your phone yet.
+- The weather comes from Home Assistant. If you have more than one weather service, Aura uses the one set in your rooms.
 - Use Home Assistant's IP address. Names ending in `.local` often don't work inside Docker.
 - To change the furniture in a room, edit it in Room Designer and choose **Add to Aura** again, then **Update room**. Devices stay connected where Aura can tell which is which.
 - You can also add rooms from files. In Room Designer, open **Presets** and choose **Download**.
@@ -174,6 +183,10 @@ Built with React, Three.js and TypeScript. The server uses only what comes with 
 | File | What it does |
 | :-- | :-- |
 | `src/scene/view.ts` | Live 3D view of a room |
+| `src/HomePage.tsx` | Today page with the clock, weather and your home |
+| `src/Lists.tsx` | To-do, reminders and notes |
+| `src/day.ts` | How those are stored, checked and changed |
+| `src/designer.ts` | Finds Room Designer and links to it |
 | `src/entities.ts` | What Home Assistant's states mean for a room |
 | `src/home.ts` | Reading and checking room files |
 | `server/ha.ts` | Connection to Home Assistant |

@@ -17,7 +17,7 @@ export function Arrival({ data }: { data: string }) {
     // Straight to the room when it is ready to use, or to its devices when some still need choosing.
     const ready = room.items.filter(connectable).every((i) => i.entity)
     useAura.setState({ opened: room.id })
-    location.replace(ready ? `#/home/${room.id}` : '#/home/setup')
+    location.replace(ready ? `#/rooms/${room.id}` : '#/home/setup')
   }
   const add = () => keep({ ...design, id: freeId(name, home.rooms.map((r) => r.id)) })
   return (

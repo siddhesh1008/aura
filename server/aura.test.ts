@@ -15,8 +15,8 @@ const listen = async (server: Server, port = 0) => { await new Promise<void>((r)
 
 const LAMP = 'light.bedroom_table_lamp'
 /** Speaks enough of Home Assistant's protocol to test against. */
-async function fakeHa({ port = 0, refuse = false } = {}) {
-  const calls: any[] = [], tokens: string[] = []
+async function fakeHa({ port = 0, refuse = false, weather = [] as string[] } = {}) {
+  const calls: any[] = [], tokens: string[] = [], follows: string[] = []
   const state = (id: string, s: string, attributes = {}) => ({ entity_id: id, state: s, attributes: { friendly_name: id, ...attributes } })
   const http = createServer(async (req, res) => {
     let body = ''; for await (const c of req) body += c
@@ -35,14 +35,19 @@ async function fakeHa({ port = 0, refuse = false } = {}) {
       const m = JSON.parse(String(raw)), ok = (result: unknown = null) => ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result }))
       if (m.type === 'auth') { tokens.push(m.access_token); return ws.send(refuse ? '{"type":"auth_invalid"}' : '{"type":"auth_ok"}') }
       if (m.type === 'subscribe_events') { sub = m.id; return ok() }
-      if (m.type === 'get_states') return ok([state(LAMP, 'off', { secret: 'x' }), state('light.not_placed', 'on'), state('binary_sensor.home_office_door', 'off'), state('sun.sun', 'above_horizon', { elevation: 20 })])
+      if (m.type === 'get_states') return ok([state(LAMP, 'off', { secret: 'x' }), state('light.not_placed', 'on'), state('binary_sensor.home_office_door', 'off'), state('sun.sun', 'above_horizon', { elevation: 20 }), ...weather.map((id) => state(id, 'rainy', { temperature: 7 }))])
+      if (m.type === 'weather/subscribe_forecast') {
+        if (m.forecast_type !== 'twice_daily') return ws.send(JSON.stringify({ id: m.id, type: 'result', success: false, error: { message: 'not supported' } }))
+        ok(); follows.push(m.entity_id)
+        return ws.send(JSON.stringify({ id: m.id, type: 'event', event: { type: m.forecast_type, forecast: [{ datetime: '2026-12-29T06:00:00+00:00', is_daytime: true, condition: 'snowy', temperature: 5 }] } }))
+      }
       if (m.type === 'call_service') { calls.push(m); ok(); ws.send(JSON.stringify({ id: sub, type: 'event', event: { event_type: 'state_changed', data: { entity_id: LAMP, new_state: state(LAMP, 'on') } } })) }
     })
   })
   const url = await listen(http, port)
   const stop = () => { wss.clients.forEach((c) => c.terminate()); http.closeAllConnections(); http.close() }
   open.push(stop)
-  return { url, calls, tokens, stop }
+  return { url, calls, tokens, follows, stop }
 }
 
 async function aura(env: Record<string, string> = {}) {
@@ -110,6 +115,20 @@ test('keeps the last state while Home Assistant is away, then reconnects', async
   await vi.waitFor(() => expect(seen.text).toContain('"online":true'), { timeout: 9000 })
 }, 15_000)
 
+test('follows the forecast of the rooms’ weather, also after a reconnect', async () => {
+  const weather = ['weather.home', 'weather.office'], ha = await fakeHa({ weather }), { ask, watch } = await aura({ HA_URL: ha.url, HA_TOKEN: 't' })
+  await online(ask)
+  const seen = await watch()
+  await vi.waitFor(() => expect(seen.text).toContain('{"id":"weather.home","days":[{"date":"2026-12-29T06:00:00+00:00","condition":"snowy","high":5,"low":null}]}'))
+  expect(seen.text).not.toContain('weather.office')
+  const home = testHome(); home.rooms.forEach((r) => { r.room.weather = 'weather.office' })
+  await ask('PUT', 'home', home)
+  await vi.waitFor(() => expect(ha.follows).toEqual(['weather.home', 'weather.office']))
+  ha.stop()
+  const back = await fakeHa({ port: Number(new URL(ha.url).port), weather })
+  await vi.waitFor(() => expect(back.follows).toEqual(['weather.office']), { timeout: 9000 })
+}, 15_000)
+
 test('stops after a refused sign-in, so Home Assistant doesn’t ban it', async () => {
   const ha = await fakeHa({ refuse: true }), { watch } = await aura({ HA_URL: ha.url, HA_TOKEN: 'old' }), seen = await watch()
   await vi.waitFor(() => expect(seen.text).toContain('no longer accepts'))
@@ -135,4 +154,21 @@ test('makes safe service calls', () => {
   expect(toService('light.a', { do: 'brightness', pct: 0 }).service).toBe('turn_off')
   expect(() => toService('climate.a', { do: 'mode', mode: 'heat; drop' })).toThrow()
   expect(() => toService('light.a', { do: 'rgb', rgb: [1, 2, 999] })).toThrow()
+})
+
+test('keeps tasks, reminders and notes, and tells every screen', async () => {
+  const first = await aura(), seen = await first.watch(), task = { id: 't1', text: ' Pay rent ', done: false }
+  expect((await first.ask('POST', 'day', { list: 'tasks', put: task })).status).toBe(200)
+  await first.ask('POST', 'day', { list: 'tasks', put: { ...task, id: 't2', text: 'Book flights' } })
+  await first.ask('POST', 'day', { list: 'tasks', put: { ...task, done: true } })
+  await first.ask('POST', 'day', { list: 'reminders', put: { id: 'r1', text: 'Bins out', at: '2026-12-28T18:00' } })
+  await first.ask('POST', 'day', { list: 'notes', put: { id: 'n1', text: 'Lisbon\nin March', edited: 5 } })
+  await first.ask('POST', 'day', { list: 'tasks', drop: 't2' })
+  await vi.waitFor(() => expect(seen.text).toContain('"rev":6'))
+  const bad = [{ list: 'tasks', put: { ...task, text: ' ' } }, { list: 'reminders', put: { id: 'r2', text: 'x', at: 'soon' } }, { list: '__proto__', drop: 'x' }, { list: 'notes', put: { id: 'n2', text: 'x'.repeat(10_001), edited: 1 } }, null]
+  for (const b of bad) expect((await first.ask('POST', 'day', b)).status).toBe(400)
+  expect((await first.ask('POST', 'day', { list: 'tasks', drop: 't1' }, { origin: 'http://evil.example' })).status).toBe(403)
+  const again = await (await aura({ DATA_DIR: first.dir })).watch()
+  await vi.waitFor(() => expect(again.text).toContain('event: day'))
+  expect(JSON.parse(again.text.match(/event: day\ndata: (.*)/)![1])).toEqual({ rev: 0, tasks: [{ id: 't1', text: 'Pay rent', done: true }], reminders: [{ id: 'r1', text: 'Bins out', at: '2026-12-28T18:00' }], notes: [{ id: 'n1', text: 'Lisbon\nin March', edited: 5 }] })
 })
