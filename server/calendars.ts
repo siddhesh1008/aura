@@ -47,7 +47,7 @@ export function createCalendars(stored: unknown, save: (data: Saved[]) => void, 
     .finally(() => { feed.reading = undefined; if (feeds.includes(feed)) update() })
   const syncAll = () => Promise.all(feeds.map(sync))
   void syncAll()
-  setInterval(() => void syncAll(), EVERY).unref()
+  const timer = setInterval(() => void syncAll(), EVERY).unref()
 
   const find = (id: unknown) => { const f = feeds.find((x) => x.id === id); if (!f) throw new CalendarProblem(404, 'That calendar is no longer here.'); return f }
   const nameOf = (v: unknown) => String(v ?? '').trim().slice(0, NAME_MAX)
@@ -56,6 +56,7 @@ export function createCalendars(stored: unknown, save: (data: Saved[]) => void, 
     if (feeds.some((f) => f.url === url)) throw new CalendarProblem(409, 'You’ve already added this calendar.')
   }
   return {
+    close: () => clearInterval(timer),
     /** Never includes the links. */
     view: (): Calendars => ({ rev, list: feeds.map(({ id, name, colour, url, read, error }): Calendar => ({ id, name, colour, host: new URL(url).hostname, read, error })) }),
     events: (from: string, to: string): CalEvent[] => {

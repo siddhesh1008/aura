@@ -84,6 +84,9 @@ export function freeId(name: string, taken: string[]) {
   for (let n = 1; ; n++) { const id = n === 1 ? base : `${base}-${n}`; if (id !== 'setup' && !taken.includes(id)) return id }
 }
 
+/** Whether there is furniture that this version of Aura doesn't know. Reading the home would leave it out. */
+export const hasUnknown = (v: unknown) => isObject(v) && Array.isArray(v.rooms) && v.rooms.some((r) => isObject(r) && Array.isArray(r.items) && r.items.some((i) => isObject(i) && typeof i.type === 'string' && !Object.hasOwn(CATALOG, i.type)))
+
 export function readHome(v: unknown): Home | undefined {
   if (!isObject(v) || !Array.isArray(v.rooms)) return
   const rooms: HomeRoom[] = []

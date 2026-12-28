@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { edited, LIST_MAX, readDay, readEdit } from '../src/day'
 import type { Forecast } from '../src/forecast'
-import { entitiesOf, readHome, type Home } from '../src/home'
+import { entitiesOf, hasUnknown, readHome, type Home } from '../src/home'
 import { allows, isEntityId, type Action, type Entity, type Status } from '../src/protocol'
 import { isWeather, mainWeather } from '../src/weather'
 import { CalendarProblem, createCalendars } from './calendars'
@@ -44,7 +44,7 @@ export function createApi(env: Record<string, string | undefined>) {
   /** Browsers only get what is placed in a room, plus the sun and the weather. */
   const wanted = (id: string) => used.has(id) || id === 'sun.sun' || (!!id && id === forecast.id)
   const all = () => ({ all: true, gone: [], changed: [...(link?.entities.values() ?? [])].filter((e) => wanted(e.id)) })
-  setInterval(() => { for (const v of viewers) v.write(': still here\n\n') }, 25_000).unref()
+  const pulse = setInterval(() => { for (const v of viewers) v.write(': still here\n\n') }, 25_000).unref()
 
   const calendars = createCalendars(load(calendarFile), (data) => save(calendarFile, data), () => tell('calendars', calendars.view()))
 
@@ -111,8 +111,10 @@ export function createApi(env: Record<string, string | undefined>) {
     },
     'GET /api/entities': () => [...(link?.entities.values() ?? [])].map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     'PUT /api/home': async (req) => {
-      const next = readHome(await body(req))
+      const sent = await body(req), next = readHome(sent)
       if (!next) throw new Problem(400, 'These rooms can’t be read.')
+      // The page can be newer than the server right after an update. Never drop furniture without a word.
+      if (hasUnknown(sent)) throw new Problem(409, 'Not saved. Aura’s server doesn’t know some of this furniture yet. Restart Aura, reload this page and try again.')
       save(homeFile, next)
       home = next; used = entitiesOf(home)
       followWeather()
@@ -196,5 +198,7 @@ export function createApi(env: Record<string, string | undefined>) {
       send(known(e) ? e.code : 500, { error: known(e) ? e.message : 'Something went wrong in Aura. Its log has the details.' })
     }
   }
-  return Object.assign(handle, { signedIn })
+  /** Lets go of everything, so a newer copy can take over. Open pages connect again by themselves. */
+  const close = () => { clearInterval(pulse); calendars.close(); link?.close(); for (const v of viewers) v.end(); viewers.clear() }
+  return Object.assign(handle, { signedIn, close })
 }
