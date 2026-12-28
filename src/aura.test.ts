@@ -1,6 +1,9 @@
+import { designerUrl } from './designer'
 import { expect, test } from 'vitest'
+import { edited, isDue, nextHour, NO_DAY, untilText, whenText } from './day'
 import { testHome } from './fixture'
 import { colourOf, isOn, moodOf, reading, skyOf } from './entities'
+import { dayOf, fromToday, greeting, readForecast } from './forecast'
 import { entitiesOf, freeId, parseFile, parseLink, readHome, updated } from './home'
 import { makeItem, TEMPLATES } from './model'
 import { allows, type Entity } from './protocol'
@@ -61,4 +64,50 @@ test('locks and garage doors can’t be opened', () => {
   expect(allows(e('lock.front', 'locked'), { do: 'open' })).toBe(false)
   expect(allows(e('cover.garage', 'closed', { device_class: 'garage' }), { do: 'open' })).toBe(false)
   expect(allows(e('cover.blind', 'closed', { device_class: 'blind' }), { do: 'open' })).toBe(true)
+})
+
+test('reads daily and half-day forecasts', () => {
+  expect(readForecast([{ datetime: '2026-12-28T12:00:00+05:30', condition: 'rainy', temperature: 9.4, templow: 3 }, { datetime: 'soon' }, null])).toEqual([{ date: '2026-12-28T12:00:00+05:30', condition: 'rainy', high: 9.4, low: 3 }])
+  const half = readForecast([
+    { datetime: '2026-12-28T18:00:00-05:00', is_daytime: false, condition: 'clear-night', temperature: 1 },
+    { datetime: '2026-12-29T06:00:00-05:00', is_daytime: true, condition: 'sunny', temperature: 8 },
+    { datetime: '2026-12-29T18:00:00-05:00', is_daytime: false, condition: 'cloudy', temperature: 2 },
+  ])
+  expect(half.map((d) => [d.condition, d.high, d.low])).toEqual([['clear-night', null, 1], ['sunny', 8, 2]])
+  expect(readForecast({})).toEqual([])
+})
+
+test('puts a forecast on the right day', () => {
+  const day = (date: string) => ({ date, condition: 'sunny', high: 1, low: 0 }), days = [day('2026-12-27T00:00:00+00:00'), day('2026-12-28T00:00:00+00:00'), day('2026-12-29T00:00:00Z')]
+  expect(dayOf(days[1].date).getDate()).toBe(28)
+  const { today, next } = fromToday(days, new Date(2026, 11, 28, 22))
+  expect([today, next]).toEqual([days[1], [days[2]]])
+  expect([3, 9, 13, 20].map((h) => greeting(new Date(2026, 0, 1, h)))).toEqual(['Good evening', 'Good morning', 'Good afternoon', 'Good evening'])
+})
+
+test('understands Room Designer addresses, and refuses anything odd', () => {
+  expect(designerUrl('192.168.1.20')).toBe('http://192.168.1.20:5183')
+  expect(designerUrl('localhost:5190')).toBe('http://localhost:5190')
+  expect(designerUrl('https://rooms.example.com/x')).toBe('https://rooms.example.com')
+  for (const odd of ['', ' ', 'javascript://x', 'http://me:pw@x']) expect(designerUrl(odd)).toBe('')
+})
+
+test('a removed task goes back where it was', () => {
+  const tasks = ['a', 'b', 'c'].map((id) => ({ id, text: id, done: false })), day = { ...NO_DAY, tasks }
+  const without = edited(day, { list: 'tasks', drop: 'b' })
+  expect(without.tasks.map((t) => t.id)).toEqual(['a', 'c'])
+  expect(edited(without, { list: 'tasks', put: tasks[1], index: 1 })).toEqual(day)
+})
+
+test('says when a reminder is', () => {
+  const now = new Date(2026, 11, 28, 17, 12, 30)
+  expect(nextHour(now)).toBe('2026-12-28T18:00')
+  expect(nextHour(new Date(2026, 11, 31, 23, 5))).toBe('2027-01-01T00:00')
+  expect(untilText('2026-12-28T18:00', now)).toBe('in 48 min')
+  expect(untilText('2026-12-28T20:00', now)).toBe('in 2 h 48 min')
+  expect(untilText('2026-12-29T09:00', now)).toMatch(/^tomorrow, 9:00/)
+  expect(whenText('2026-12-30T09:00', now)).toMatch(/^Wednesday, 9:00/)
+  expect(whenText('2027-01-20T09:00', now)).toContain('2027')
+  expect(isDue({ id: 'r', text: 'x', at: '2026-12-28T17:12' }, now)).toBe(true)
+  expect(isDue({ id: 'r', text: 'x', at: '2026-12-28T17:13' }, now)).toBe(false)
 })

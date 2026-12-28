@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { edited, type Day, type Edit } from './day'
+import type { Forecast } from './forecast'
 import type { Home } from './home'
 import { applied, type Action, type Entities, type Status } from './protocol'
 
@@ -7,9 +9,11 @@ const HOPE_MS = 4000
 
 interface State {
   home?: Home
+  day?: Day
   /** What the rooms show: reported states, with recent taps on top. */
   entities: Entities
   status?: Status
+  forecast?: Forecast
   /** Whether the browser can talk to Aura's server. */
   linked: boolean
   /** The room to show open in Setup, just after it arrived. */
@@ -33,7 +37,7 @@ const forget = (id: string) => { clearTimeout(hopes.get(id)?.timer); hopes.delet
 
 export async function request<T>(method: string, path: string, data?: unknown): Promise<T> {
   let res: Response
-  try { res = await fetch(`/api/${path}`, { method, ...(data === undefined ? {} : { body: JSON.stringify(data), headers: { 'content-type': 'application/json' } }) }) } catch { throw new Error('Aura’s server can’t be reached. Check that it’s running.') }
+  try { res = await fetch(`/api/${path}`, { method, keepalive: path === 'day', ...(data === undefined ? {} : { body: JSON.stringify(data), headers: { 'content-type': 'application/json' } }) }) } catch { throw new Error('Aura’s server can’t be reached. Check that it’s running.') }
   const answer = await res.json().catch(() => ({})) as T & { error?: string }
   if (!res.ok) throw new Error(answer.error ?? 'Something went wrong. Please try again.')
   return answer
@@ -54,6 +58,8 @@ export function openLive() {
     if (live?.readyState === EventSource.CLOSED) { clearTimeout(again); again = setTimeout(openLive, 5000) }
   }
   on<Home>('home', (home) => set({ home }))
+  on<Told>('day', (day) => { told = day; showDay() })
+  on<Forecast>('forecast', (forecast) => set({ forecast }))
   on<Status>('status', (status) => set({ status }))
   on<{ all: boolean; changed: Entities[string][]; gone: string[] }>('states', ({ all, changed, gone }) => {
     if (all) { reported = {}; [...hopes.keys()].forEach(forget) }
@@ -71,6 +77,18 @@ export async function act(id: string, action: Action) {
   const hope = { actions: [action], timer: setTimeout(() => { if (hopes.get(id) === hope) { hopes.delete(id); show() } }, HOPE_MS) }
   forget(id); hopes.set(id, hope); show()
   try { await request('POST', 'act', { entity: id, action }) } catch (e) { if (hopes.get(id) === hope) { forget(id); show() } complain(e) }
+}
+
+type Told = Day & { rev: number }
+let told: Told | undefined, doing: Edit[] = [], sending: Promise<unknown> = Promise.resolve()
+const showDay = () => { if (told) set({ day: doing.reduce<Day>(edited, told) }) }
+/** Shows a change at once, and saves it. Changes go one at a time and in order. */
+export function editDay(edit: Edit) {
+  doing = [...doing, edit]; showDay()
+  sending = sending.then(async () => {
+    try { const next = await request<Told>('POST', 'day', edit); if (!told || next.rev > told.rev) told = next } catch (e) { complain(e) }
+    doing = doing.filter((x) => x !== edit); showDay()
+  })
 }
 
 let saving: Promise<unknown> = Promise.resolve()

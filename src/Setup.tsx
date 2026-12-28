@@ -1,6 +1,7 @@
 import { mdiArrowDown, mdiArrowUp, mdiDelete } from '@mdi/js'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Controls'
+import { designerUrl, useDesigner } from './designer'
 import { FILE_MAX, freeId, parseFile, type Home, type HomeRoom } from './home'
 import { connectable, suggest, type HaEntity } from './match'
 import { CATALOG, type Item, type Mood } from './model'
@@ -88,6 +89,17 @@ function RoomSetup({ room, index, count, known }: { room: HomeRoom; index: numbe
 
 const DAYLIGHT: [Home['daylight'], string][] = [['auto', 'Follow the sun'], ['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night']]
 
+function Designer({ first }: { first: boolean }) {
+  const { url, found, save, link } = useDesigner()
+  if (found !== false) return <><a className={`button${first ? ' primary' : ''}`} href={link} target="_blank" rel="noreferrer">Design a room</a><small>Opens Room Designer. When your room is ready, choose Add to Aura there.</small></>
+  return (
+    <div className="designer">
+      <p><b>Room Designer isn’t running at {url}</b><small>Start it, then come back to this page. If it runs somewhere else, enter its address. Don’t have it yet? <a href="https://github.com/siddhesh1008/room-designer" target="_blank" rel="noreferrer">Get Room Designer</a></small></p>
+      <div className="field"><label htmlFor="designer-url">Address</label><Field id="designer-url" value={url} check={(v) => !!designerUrl(v)} onCommit={save} inputMode="url" autoCapitalize="off" /></div>
+    </div>
+  )
+}
+
 export function Setup({ result }: { result: string }) {
   const { home, status } = useAura(), file = useRef<HTMLInputElement>(null), online = !!status?.online
   const [known, setKnown] = useState<HaEntity[]>([])
@@ -122,10 +134,13 @@ export function Setup({ result }: { result: string }) {
       <section>
         <h2>Rooms</h2>
         {home.rooms.map((r, n) => <RoomSetup key={r.id} room={r} index={n} count={home.rooms.length} known={known} />)}
+        <div className="bring">
+          <Designer first={!home.rooms.length} />
+        </div>
         <div className="bring" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void bring([...e.dataTransfer.files]) }}>
-          <button className={home.rooms.length ? '' : 'primary'} onClick={() => file.current?.click()}>Add rooms from a file</button>
+          <button onClick={() => file.current?.click()}>Add rooms from a file</button>
           <input ref={file} type="file" hidden multiple accept=".json,application/json" aria-label="Room files" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; void bring(files) }} />
-          <small>Or choose Add to Aura in Room Designer. For a file, open Presets there and choose Download.</small>
+          <small>To get a file, open Presets in Room Designer and choose Download.</small>
         </div>
       </section>
       <section>

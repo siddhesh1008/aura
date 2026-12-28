@@ -1,16 +1,17 @@
-import { mdiCog, mdiLightbulbGroupOff, mdiLightbulbGroup } from '@mdi/js'
+import { mdiCog } from '@mdi/js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Arrival } from './Arrival'
-import { Devices, Icon, useOffline } from './Controls'
-import { degrees, isOn, lightsIn, missing, reading, summary } from './entities'
+import { isDue, NO_DAY } from './day'
+import { Devices, Icon, LightsButton, useOffline } from './Controls'
+import { isOn, missing, reading, summary } from './entities'
 import type { HomeRoom } from './home'
+import { HomePage } from './HomePage'
 import { CATALOG, type Item } from './model'
 import { canSwitch, domainOf } from './protocol'
 import { RoomCanvas, useMood } from './RoomCanvas'
 import type { RoomView, Spot } from './scene/view'
 import { Setup } from './Setup'
-import { act, openLive, useAura } from './store'
-import { SKIES, SKY_NAMES } from './weather'
+import { act, openLive, say, useAura } from './store'
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash)
@@ -18,41 +19,25 @@ const useHash = () => {
   return hash
 }
 
-function Banner({ setup }: { setup: boolean }) {
+function Banner() {
   const { linked, status, home } = useAura()
   if (!linked) return <p className="banner warn" role="status">Aura’s server can’t be reached. Trying again.</p>
   if (!status || !home || status.online) return null
-  if (!status.configured) return setup ? null : <p className="banner warn"><span>Home Assistant isn’t connected</span><a href="#/home/setup">Connect</a></p>
+  // The pages themselves say what connecting would add.
+  if (!status.configured) return null
   const seen = status.lastSeen && new Date(status.lastSeen).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
   return <p className="banner warn" role="status">{status.error || 'Connecting to Home Assistant.'}{seen && ` Showing how things were on ${seen}.`}</p>
 }
 
-const allLights = (rooms: HomeRoom[]) => [...new Set(rooms.flatMap((r) => lightsIn(r.items)))]
-
-function LightsButton({ rooms, label }: { rooms: HomeRoom[]; label: string }) {
-  const entities = useAura((s) => s.entities), offline = useOffline()
-  const lights = allLights(rooms).filter((id) => canSwitch(id) && !missing(entities[id])), on = lights.filter((id) => isOn(entities[id]))
-  if (!lights.length) return null
-  return <button className={`icon lights${on.length ? ' lit' : ''}`} disabled={offline} aria-label={on.length ? `Turn off the lights, ${label}` : `Turn on the lights, ${label}`} onClick={() => { for (const id of on.length ? on : lights) void act(id, { do: 'power', on: !on.length }) }}><Icon path={on.length ? mdiLightbulbGroup : mdiLightbulbGroupOff} /></button>
-}
-
-function Clock() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 5000); return () => clearInterval(t) }, [])
-  return <><time>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span></>
-}
-
 function Overview({ rooms }: { rooms: HomeRoom[] }) {
   const entities = useAura((s) => s.entities), mood = useMood()
-  const weather = rooms.map((r) => entities[r.room.weather ?? '']).find((e) => e && !missing(e)), sky = SKY_NAMES.find((s) => SKIES[s].states.includes(weather?.state ?? ''))
-  const on = allLights(rooms).filter((id) => isOn(entities[id])).length
   return (
     <main className="overview">
-      <header><div><Clock /></div><div className="now">{weather && <span>{[degrees(weather.attrs.temperature), sky && SKIES[sky].name].filter(Boolean).join(', ')}</span>}<span>{on ? `${on} ${on === 1 ? 'light' : 'lights'} on` : 'All lights off'}</span></div><LightsButton rooms={rooms} label="whole home" /></header>
+      <header><h1>Rooms</h1><LightsButton rooms={rooms} label="whole home" /></header>
       <ul className="rooms">
         {rooms.map((r) => (
           <li key={r.id}>
-            <a href={`#/home/${r.id}`} aria-label={`Open ${r.room.name}`}><RoomCanvas room={r} mood={mood} /></a>
+            <a href={`#/rooms/${r.id}`} aria-label={`Open ${r.room.name}`}><RoomCanvas room={r} mood={mood} /></a>
             <div><p><b>{r.room.name}</b><small>{summary(r.items, entities)}</small></p><LightsButton rooms={[r]} label={r.room.name} /></div>
           </li>
         ))}
@@ -121,32 +106,46 @@ function Note() {
   return <div className="note-area" role="status">{note && <p className={note.bad ? 'note bad' : 'note'}><span>{note.text}</span>{note.undo && <button onClick={() => { note.undo!(); clear() }}>Undo</button>}<button onClick={clear}>Close</button></p>}</div>
 }
 
+/** Speaks up when a reminder's time comes, on whichever page is open. */
+function useAlerts() {
+  useEffect(() => {
+    let last = new Date()
+    const t = setInterval(() => {
+      const now = new Date(), due = useAura.getState().day?.reminders.filter((r) => isDue(r, now) && !isDue(r, last)) ?? []
+      last = now
+      if (due.length) say(`Reminder: ${due.map((r) => r.text).join(', ')}`)
+    }, 5000)
+    return () => clearInterval(t)
+  }, [])
+}
+
 export function App() {
   const hash = useHash(), [path, result = ''] = hash.replace(/^#\/?/, '').split('?'), [first, page = ''] = path.split('/')
   const arriving = first === 'add'
-  const { home, linked } = useAura(), mood = useMood()
+  const { home, day, linked } = useAura()
   const room = useMemo(() => arriving ? undefined : home?.rooms.find((r) => r.id === page), [home, page, arriving])
 
   useEffect(openLive, [])
+  useAlerts()
   useEffect(() => {
     if (!result) useAura.setState({ note: undefined })
     document.querySelector('nav div [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
-  }, [page])
-  useEffect(() => { document.documentElement.dataset.mood = mood }, [mood])
+  }, [path])
 
-  const setup = !arriving && (page === 'setup' || (home && !home.rooms.length))
+  const inRooms = first === 'rooms' || !!room, setup = !arriving && (page === 'setup' || (inRooms && home && !home.rooms.length))
   return (
     <div className="app">
-      <nav aria-label="Rooms">
-        <a className="brand" href="#/home" aria-label="Aura, all rooms">Aura</a>
+      <nav aria-label="Pages">
+        <a className="brand" href="#/home" aria-label="Aura, home">Aura</a>
         <div>
-          {!!home?.rooms.length && <a href="#/home" aria-current={!room && !setup && !arriving ? 'page' : undefined}>All rooms</a>}
-          {home?.rooms.map((r) => <a key={r.id} href={`#/home/${r.id}`} aria-current={r === room ? 'page' : undefined}>{r.room.name}</a>)}
+          <a href="#/home" aria-current={!inRooms && !setup && !arriving ? 'page' : undefined}>Today</a>
+          {!!home?.rooms.length && <a href="#/rooms" aria-current={inRooms && !room && !setup ? 'page' : undefined}>Rooms</a>}
+          {inRooms && home?.rooms.map((r) => <a key={r.id} href={`#/rooms/${r.id}`} aria-current={r === room ? 'page' : undefined}>{r.room.name}</a>)}
         </div>
         <a className="icon" href="#/home/setup" aria-label="Setup" aria-current={setup ? 'page' : undefined}><Icon path={mdiCog} /></a>
       </nav>
-      <Banner setup={!!setup} />
-      {!home ? <main className="waiting">{linked && <p>Opening your home.</p>}</main> : arriving ? <Arrival data={page} /> : setup ? <Setup result={result} /> : room ? <RoomPage key={room.id} room={room} /> : <Overview rooms={home.rooms} />}
+      <Banner />
+      {!home ? <main className="waiting">{linked && <p>Opening your home.</p>}</main> : arriving ? <Arrival data={page} /> : setup ? <Setup result={result} /> : room ? <RoomPage key={room.id} room={room} /> : inRooms ? <Overview rooms={home.rooms} /> : <HomePage rooms={home.rooms} plans={day ?? NO_DAY} />}
       <Note />
     </div>
   )

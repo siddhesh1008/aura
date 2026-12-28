@@ -1,6 +1,6 @@
-import { mdiArrowDown, mdiArrowUp, mdiMinus, mdiPalette, mdiPause, mdiPlay, mdiPlus, mdiStop } from '@mdi/js'
+import { mdiArrowDown, mdiArrowUp, mdiLightbulbGroup, mdiLightbulbGroupOff, mdiMinus, mdiPalette, mdiPause, mdiPlay, mdiPlus, mdiStop } from '@mdi/js'
 import { useEffect, useRef, useState } from 'react'
-import { degrees, isOn, missing, reading } from './entities'
+import { degrees, isOn, lightsIn, missing, reading } from './entities'
 import { CATALOG, type Item } from './model'
 import { canSwitch, domainOf, guarded, type Entity } from './protocol'
 import { act, preview, useAura } from './store'
@@ -122,4 +122,13 @@ export function Devices({ room }: { room: HomeRoom }) {
   const items = [...new Map(room.items.filter((i) => i.entity).map((i) => [i.entity, i])).values()].sort((a, b) => rank(a) - rank(b))
   if (!items.length) return <p className="hint">Nothing in this room is connected yet. <a href="#/home/setup">Match its devices in Setup</a></p>
   return <ul className="devices">{items.map((i) => <li key={i.entity}><Device item={i} room={room.room.name} /></li>)}</ul>
+}
+
+export const allLights = (rooms: HomeRoom[]) => [...new Set(rooms.flatMap((r) => lightsIn(r.items)))]
+
+export function LightsButton({ rooms, label }: { rooms: HomeRoom[]; label: string }) {
+  const entities = useAura((s) => s.entities), offline = useOffline()
+  const lights = allLights(rooms).filter((id) => canSwitch(id) && !missing(entities[id])), on = lights.filter((id) => isOn(entities[id]))
+  if (!lights.length) return null
+  return <button className={`icon lights${on.length ? ' lit' : ''}`} disabled={offline} aria-label={on.length ? `Turn off the lights, ${label}` : `Turn on the lights, ${label}`} onClick={() => { for (const id of on.length ? on : lights) void act(id, { do: 'power', on: !on.length }) }}><Icon path={on.length ? mdiLightbulbGroup : mdiLightbulbGroupOff} /></button>
 }

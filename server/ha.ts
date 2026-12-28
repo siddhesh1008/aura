@@ -1,3 +1,4 @@
+import { readForecast, type Day } from '../src/forecast'
 import { ATTRS, type Entity, type Status } from '../src/protocol'
 import type { Service } from './services'
 
@@ -33,6 +34,7 @@ export class HaLink {
   private socket?: WebSocket
   private nextId = 1
   private waiting = new Map<number, { resolve(v: any): void; reject(e: Error): void; timer: NodeJS.Timeout }>()
+  private feeds = new Map<number, (event: any) => void>()
   private retry?: NodeJS.Timeout
   private beat?: NodeJS.Timeout
   private tries = 0
@@ -51,6 +53,14 @@ export class HaLink {
   call({ domain, service, data }: Service) {
     if (!this.online) return Promise.reject(new Error('Home Assistant can’t be reached right now.'))
     return this.send({ type: 'call_service', domain, service, service_data: data })
+  }
+
+  /** Follows the daily forecast of a weather entity. The answer stops it. */
+  async forecast(id: string, use: (days: Day[]) => void): Promise<() => void> {
+    const follow = (kind: string) => this.send({ type: 'weather/subscribe_forecast', forecast_type: kind, entity_id: id }, (e) => use(readForecast(e.forecast)))
+    // Some services only forecast half days.
+    const feed = await follow('daily').catch(() => follow('twice_daily'))
+    return () => { if (this.feeds.delete(feed.id)) this.send({ type: 'unsubscribe_events', subscription: feed.id }).catch(() => {}) }
   }
 
   private async token() {
@@ -101,16 +111,22 @@ export class HaLink {
     if (wait && (m.type === 'result' || m.type === 'pong')) {
       this.waiting.delete(m.id); clearTimeout(wait.timer)
       if (m.success === false) wait.reject(new Error(m.error?.message || 'Home Assistant refused that.')); else wait.resolve(m.result)
-    } else if (m.type === 'event' && m.event?.event_type === 'state_changed') {
+    } else if (m.type === 'event' && this.feeds.has(m.id)) this.feeds.get(m.id)!(m.event ?? {})
+    else if (m.type === 'event' && m.event?.event_type === 'state_changed') {
       const { entity_id: id, new_state: next } = m.event.data
       if (next) { const e = toEntity(next); this.entities.set(id, e); if (this.online) this.onChange([e], [], false) }
       else { this.entities.delete(id); if (this.online) this.onChange([], [id], false) }
     }
   }
 
-  private send(message: object): Promise<any> {
+  /** With `feed`, what Home Assistant keeps sending goes there, and the answer has the number to stop it with. */
+  private send(message: object, feed?: (event: any) => void): Promise<any> {
+    const id = this.nextId++
+    if (feed) this.feeds.set(id, feed)
+    return this.request(id, message).then((result) => (feed ? { id } : result), (e) => { this.feeds.delete(id); throw e })
+  }
+  private request(id: number, message: object): Promise<any> {
     return new Promise((resolve, reject) => {
-      const id = this.nextId++
       const timer = setTimeout(() => { this.waiting.delete(id); reject(new Error('Home Assistant took too long to answer.')) }, TIMEOUT)
       this.waiting.set(id, { resolve, reject, timer })
       try { this.socket!.send(JSON.stringify({ id, ...message })) } catch { clearTimeout(timer); this.waiting.delete(id); reject(new Error('Home Assistant can’t be reached right now.')) }
@@ -123,7 +139,7 @@ export class HaLink {
     this.socket = undefined
     if (socket) { socket.onclose = socket.onerror = socket.onmessage = null; socket.close() }
     for (const { reject, timer } of this.waiting.values()) { clearTimeout(timer); reject(new Error('The connection to Home Assistant was lost.')) }
-    this.waiting.clear()
+    this.waiting.clear(); this.feeds.clear()
     if (this.online) this.lastSeen = Date.now()
     this.online = false
   }
