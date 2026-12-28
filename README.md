@@ -8,7 +8,7 @@
 
 A dashboard with your calendars, to-do list, reminders, notes and weather, on top of Home Assistant.<br>It shows your rooms as they are right now: every light, colour, blind and radiator.
 
-[See it in action](#see-it-in-action) &nbsp;·&nbsp; [Get started](#get-started) &nbsp;·&nbsp; [Connect your home](#connect-your-home) &nbsp;·&nbsp; [How it works](#how-it-works)
+[See it in action](#see-it-in-action) &nbsp;·&nbsp; [Set it up](#set-it-up) &nbsp;·&nbsp; [Make it yours](#make-it-yours) &nbsp;·&nbsp; [Get help](#something-isnt-working) &nbsp;·&nbsp; [How it works](#how-it-works)
 
 </div>
 
@@ -18,9 +18,11 @@ A dashboard with your calendars, to-do list, reminders, notes and weather, on to
 
 <div align="center">
 
-<img src="docs/demo.webp" width="100%" alt="From an overview of three rooms at night, the living room opens. Taps switch on the ceiling light, switch off the floor lamp and turn on the TV. A lamp turns violet, then warm white again. The room is dragged around to see it from another side. Back on the overview, one button turns every light off and on.">
+<a href="docs/demo.mp4"><img src="docs/demo.webp" width="100%" alt="On the Today page a task is ticked off and another is added. A day in the calendar is opened, then a work calendar from Outlook joins a personal and a family one. In the living room, taps switch the ceiling light and the floor lamp, the lamp turns violet, the TV comes on, and the room is dragged around to see it from other sides."></a>
 
-<sub>Tapping lamps, changing colours and turning the room around, in 22 seconds.</sub>
+<sub>Your day, a new calendar and a room full of lamps, in 44 seconds. Shown with sample data.</sub>
+
+<a href="docs/demo.mp4"><b>Open the full-quality video</b></a>
 
 </div>
 
@@ -36,7 +38,20 @@ A dashboard with your calendars, to-do list, reminders, notes and weather, on to
 
 <br>
 
-Your calendars, the weather, your to-do list, reminders and notes, next to your home as it is right now. Add something on your phone and it shows up on the tablet on the wall.
+- **Calendars.** Google, Apple and Outlook side by side, each in its own colour.
+- **What's next.** The clock counts down to your next event or reminder.
+- **To-do, reminders and notes.** Add something on your phone and it shows up on the tablet on the wall.
+- **Weather and home.** Today, the next five days, and a room of your choice, live.
+
+<br>
+
+## On your phone, too
+
+<div align="center">
+
+<img src="docs/screen-phone.webp" width="720" alt="Aura on three phone screens: the clock and weather, the to-do list with reminders and notes, and the living room with its lamps">
+
+</div>
 
 <br>
 
@@ -61,6 +76,14 @@ The daylight in your rooms follows the sun.
 
 ## Your rooms, as they are right now
 
+<div align="center">
+
+<img src="docs/screen-room.webp" width="100%" alt="The living room at dusk in live 3D, with a violet floor lamp, next to switches and sliders for its lamps, TV and heating">
+
+</div>
+
+<br>
+
 <table>
   <tr>
     <td width="25%"><img src="docs/live-off.webp" alt="The living room with its lamps off and the radiator glowing"></td>
@@ -80,55 +103,123 @@ Lamps show their real brightness and colour. Radiators glow while they heat, doo
 
 <br>
 
-## Get started
+## Set it up
 
-You don't need to know how to code. One script checks your computer, asks about a password, and opens Aura when it's ready.
+You don't need to know how to code. You paste one line, and Aura sets itself up together with [Room Designer](https://github.com/siddhesh1008/room-designer), where you draw your rooms. Most of the time is waiting.
 
-1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once. On a Linux server, install [Docker Engine](https://docs.docker.com/engine/install/) instead.
-2. Download Aura: choose **Code**, then **Download ZIP** at the top of this page, and unzip it.
-3. Open a terminal in the Aura folder and run:
+**You need** a Mac, a Windows PC or a Linux computer. Aura works while that computer is on, so one that always runs is best. For lights and weather you also need [Home Assistant](https://www.home-assistant.io). Everything else works without it.
+
+### Step 1. Install Docker Desktop
+
+Docker is a free app for personal use that keeps Aura running in the background.
+
+1. Download [Docker Desktop](https://www.docker.com/products/docker-desktop/) and install it like any other app.
+2. Open it and accept its terms. You can skip signing in.
+3. Wait until it says it's running. On Windows, it may ask you to restart first.
+
+### Step 2. Paste one line
+
+<table>
+  <tr><th align="left">On a Mac</th><th align="left">On Windows</th></tr>
+  <tr>
+    <td valign="top">Press <kbd>⌘</kbd> <kbd>Space</kbd>, type <b>Terminal</b> and press <kbd>Return</kbd>.</td>
+    <td valign="top">Press the <kbd>Windows</kbd> key, type <b>PowerShell</b> and press <kbd>Enter</kbd>.</td>
+  </tr>
+</table>
+
+A window with text opens. Copy the line for your computer, paste it there and press <kbd>Return</kbd> or <kbd>Enter</kbd>.
+
+**Mac or Linux**
 
 ```bash
-bash setup.sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/siddhesh1008/aura/main/install.sh)"
 ```
 
-When it finishes, it shows the address to open on this computer, and one for your phone or tablet.
+**Windows**
+
+```powershell
+irm https://raw.githubusercontent.com/siddhesh1008/aura/main/install.ps1 | iex
+```
+
+It asks if you want a password. Type one, or press Enter to go without.
+
+> [!IMPORTANT]
+> Anyone on your network who can open Aura can control the devices in your rooms. Set a password if you share your Wi-Fi, and don't put Aura on the open internet.
+
+### Step 3. Open Aura
+
+When you see **Ready**, Aura opens in your browser. The window also shows an address for your phone or tablet, such as `http://192.168.1.8:8099`. It works on the same Wi-Fi.
 
 > [!TIP]
-> On a Mac you can double-click **Set up Aura.command** instead. If macOS blocks it, use the terminal command above.
+> Open that address on your phone, then choose **Share** and **Add to Home Screen**. Aura gets its own icon, like an app.
 
-| To do this | Run this |
+### Later on
+
+| To do this | Do this |
 | :-- | :-- |
-| Start Aura, or change the password | `bash setup.sh` |
-| Stop it | `bash stop.sh` |
-| Update it | `bash update.sh` |
-
-Your rooms and settings are kept every time.
+| Update Aura, or change the password | Paste the same line again. Your rooms, calendars and lists are kept |
+| Stop or start it | In Docker Desktop, open **Containers** and use the buttons next to **aura** |
+| Have it start with your computer | In Docker Desktop's settings, turn on **Start Docker Desktop when you sign in** |
+| Remove it | In Docker Desktop, delete **aura** under **Containers** and **aura_aura-data** under **Volumes**. Then delete the **Aura** folder in your home folder. This erases your rooms, lists and calendar links |
 
 <details>
-<summary><b>On Windows, or without the script</b></summary>
+<summary><b>On a Linux server, or without the installer</b></summary>
 <br>
 
-Open a terminal in the Aura folder and run:
+On Linux, install [Docker Engine](https://docs.docker.com/engine/install/) first, then use the line for Mac or Linux above.
+
+To do it all by hand, download or clone this repository, open a terminal in its folder and run:
 
 ```bash
 docker compose up -d --build
 ```
 
-Then open **http://localhost:8099**. To change the port or set a password, copy `.env.example` to `.env`, edit it, and run the command again.
+Then open **http://localhost:8099**. To change the port or set a password, copy `.env.example` to `.env`, edit it, and run the command again. If you'd rather answer questions, run `bash setup.sh`. To stop Aura, run `bash stop.sh`, and to update it, `bash update.sh`.
 
 </details>
 
 <br>
 
-## Connect your home
+## Make it yours
 
-1. Open Aura and enter your Home Assistant address, such as `http://192.168.1.20:8123`. Then sign in on Home Assistant's own page.
-2. Start [Room Designer](https://github.com/siddhesh1008/room-designer), then choose **Add a room** in Aura. Design your room and choose **Add to Aura**. Aura opens and asks before adding the room.
-3. In the room's settings, choose **Match by name**. Check each device, and you're done.
+Do these in any order. Your to-do list, reminders and notes work right away.
 
-> [!IMPORTANT]
-> Anyone on your network who can open Aura can control the devices in your rooms. Set a password if you share your Wi-Fi, and don't put Aura on the open internet.
+### Add your calendars
+
+On the Today page, choose **Add a calendar**. Pick yours, and Aura shows where to find its private link.
+
+<div align="center">
+
+<img src="docs/screen-calendars.webp" width="100%" alt="The Calendars window with a personal, a family and a work calendar, and three short steps for adding another one from Google">
+
+</div>
+
+<br>
+
+| Calendar | The link to copy |
+| :-- | :-- |
+| Google | On a computer: **Settings**, your calendar, **Integrate calendar**, then **Secret address in iCal format** |
+| Apple | In Calendar on your iPhone, turn on **Public Calendar** for an iCloud calendar, then **Share Link** |
+| Outlook | On the web: **Settings**, **Calendar**, **Shared calendars**, **Publish a calendar**, then the **ICS** link |
+| Others | An **iCal**, **ICS** or **webcal** link |
+
+You can add up to 20. Aura can only read them, never change them. Keep the links to yourself: anyone who has one can read that calendar.
+
+> [!NOTE]
+> Work accounts sometimes have these links turned off. Only your company's IT team can allow them.
+
+### Connect Home Assistant
+
+1. In Aura, choose the gear at the top right.
+2. Enter your Home Assistant address, such as `http://192.168.1.20:8123`. You can find the numbers in Home Assistant under **Settings**, **System**, **Network**.
+3. Sign in on Home Assistant's own page. Aura never sees your password.
+
+### Draw your rooms
+
+1. On the Today page, choose **Add a room**. Room Designer opens. If you already have rooms, choose the gear and then **Design a room**.
+2. Drag in your furniture and lamps, or start from a ready-made room.
+3. Choose **Add to Aura**. Aura opens and asks before adding the room.
+4. In the room's settings, choose **Match by name** to connect your real lamps. Check each one, and you're done.
 
 <details>
 <summary><b>Show Aura inside Home Assistant</b></summary>
@@ -140,21 +231,19 @@ In Home Assistant, go to **Settings**, then **Dashboards**, and add a **Webpage*
 
 <br>
 
-## Add your calendars
+## Something isn't working?
 
-On the Today page, choose **Add a calendar**. Aura shows where to find the link for each one:
-
-| Calendar | The link to copy |
+| What you see | What to try |
 | :-- | :-- |
-| Google | **Settings**, your calendar, **Integrate calendar**, then **Secret address in iCal format** |
-| Apple | In Calendar on your iPhone, turn on **Public Calendar** for an iCloud calendar, then **Share Link** |
-| Outlook | On the web: **Settings**, **Calendar**, **Shared calendars**, **Publish a calendar**, then the **ICS** link |
-| Others | An **iCal**, **ICS** or **webcal** link |
+| Docker isn't installed or isn't running | Open Docker Desktop, wait until it says it's running, and paste the line again |
+| Setup stopped halfway | Paste the line again. If it stops at the same place, the end of `setup.log` in the **Aura** folder says why |
+| Your phone can't open Aura | Check that it's on the same Wi-Fi. If your computer's firewall asks, allow Docker |
+| Aura can't find Home Assistant | Use the address with numbers. Names ending in `.local` often don't work inside Docker |
+| **Room Designer isn't running** | Paste the line again. If another program uses number 5183, close it first |
+| A calendar link isn't accepted | Copy the whole link again. For Google, it must be the **secret** address |
+| A device says **Not found** | Its name changed in Home Assistant. Choose it again in Setup |
 
-Add as many as you like, up to 20. Each gets its own colour. Aura can only read them, never change them.
-
-> [!NOTE]
-> Work accounts sometimes have these links turned off. Only your company's IT team can allow them.
+Still stuck? [Open an issue](https://github.com/siddhesh1008/aura/issues) and say what you see. Leave out passwords and calendar links.
 
 <br>
 
@@ -175,24 +264,10 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 - Aura checks your calendars every 15 minutes. Google, Apple and Outlook can take longer to pass on a change.
 - Reminders show up on every open Aura screen. They aren't sent to your phone yet.
 - The weather comes from Home Assistant. If you have more than one weather service, Aura uses the one set in your rooms.
-- Use Home Assistant's IP address. Names ending in `.local` often don't work inside Docker.
 - To change the furniture in a room, edit it in Room Designer and choose **Add to Aura** again, then **Update room**. Devices stay connected where Aura can tell which is which.
 - You can also add rooms from files. In Room Designer, open **Presets** and choose **Download**.
 - The password isn't encrypted if you open Aura over plain HTTP.
 - To move to another computer, connect it there and add your rooms again.
-
-<details>
-<summary><b>Something isn't working</b></summary>
-<br>
-
-| What you see | What to try |
-| :-- | :-- |
-| Docker is installed but isn't running | Open Docker Desktop, wait until it's ready, and run `bash setup.sh` again |
-| Aura can't find Home Assistant | Check the address in your browser, and use the IP address instead of a name |
-| A device says **Not found** | Its name changed in Home Assistant. Choose it again in Setup |
-| Setup stopped halfway | Open `setup.log` in the Aura folder. The end says what went wrong |
-
-</details>
 
 <details>
 <summary><b>For developers</b></summary>
@@ -202,6 +277,9 @@ Built with React, Three.js and TypeScript. The server needs only Node.js and [ic
 
 | File | What it does |
 | :-- | :-- |
+| `install.sh`, `install.ps1` | Download Aura and set it up, on Mac and Linux or on Windows |
+| `setup.sh` | Settings, building and starting |
+| `compose.yaml` | Runs Aura and Room Designer together |
 | `src/scene/view.ts` | Live 3D view of a room |
 | `src/HomePage.tsx` | Today page with the clock, weather and your home |
 | `src/Lists.tsx` | To-do, reminders and notes |
