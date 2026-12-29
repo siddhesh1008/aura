@@ -1,10 +1,10 @@
 import { designerUrl } from './designer'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { dayKey, eventsOn, monthGrid } from './calendar'
 import { edited, isDue, nextHour, NO_DAY, untilText, whenText } from './day'
 import { testHome } from './fixture'
 import { colourOf, isOn, moodOf, reading, skyOf } from './entities'
-import { conditionOf, readOutside, readPlace } from './outside'
+import { conditionOf, findPlaces, readOutside, readPlace } from './outside'
 import { dayOf, fromToday, greeting, moodAt } from './forecast'
 import { entitiesOf, freeId, parseFile, parseLink, readHome, updated } from './home'
 import { makeItem, TEMPLATES } from './model'
@@ -78,8 +78,8 @@ test('locks and garage doors can’t be opened', () => {
 const HOUR = 3_600_000
 test('reads the weather service, in the time zone of the place', () => {
   const daily = { time: ['2026-12-28', '2026-12-29'], weather_code: [65, 71], temperature_2m_max: [9.4, null], temperature_2m_min: [3, -1], sunrise: ['2026-12-28T07:00', '2026-12-29T07:00'], sunset: ['2026-12-28T17:00', '2026-12-29T17:00'] }
-  const out = readOutside({ utc_offset_seconds: 19_800, current: { temperature_2m: 7.6, relative_humidity_2m: 80, weather_code: 2, wind_speed_10m: 5 }, current_units: { wind_speed_10m: 'mp/h' }, daily })
-  expect(out).toMatchObject({ condition: 'partlycloudy', temperature: 7.6, humidity: 80, wind: 5, windUnit: 'mph' })
+  const out = readOutside({ utc_offset_seconds: 19_800, current: { temperature_2m: 7.6, relative_humidity_2m: 80, weather_code: 2, wind_speed_10m: 5 }, daily })
+  expect(out).toMatchObject({ condition: 'partlycloudy', temperature: 7.6, humidity: 80, wind: 5 })
   expect(out.days).toEqual([{ date: '2026-12-28T00:00', condition: 'pouring', high: 9.4, low: 3 }, { date: '2026-12-29T00:00', condition: 'snowy', high: null, low: -1 }])
   const up = Date.parse('2026-12-28T07:00:00+05:30')
   expect(out.sun[0]).toEqual([up, up + 10 * HOUR])
@@ -91,6 +91,21 @@ test('reads the weather service, in the time zone of the place', () => {
 test('knows every kind of weather the service reports', () => {
   for (const code of [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99]) expect(skyOf(conditionOf(code), 'day'), String(code)).toBeTruthy()
   expect([0, 48, 80, 86, 95].map((c) => skyOf(conditionOf(c), 'night'))).toEqual(['night', 'fog', 'rain', 'snow', 'storm'])
+})
+
+test('finds a town by name, with or without its postcode or country', async () => {
+  const asked: string[] = [], at = { latitude: 1, longitude: 1 }
+  const towns = [{ ...at, name: 'Forbach', admin1: 'Grand Est', country: 'France', postcodes: ['57600'] }, { ...at, name: 'Forbach', admin1: 'Baden-Württemberg', country: 'Germany' }]
+  const berlins = [{ ...at, name: 'Berlin', country: 'Germany', population: 3_426_354, postcodes: ['10967'] }, { ...at, name: 'Berlín', country: 'Mexico' }]
+  vi.stubGlobal('fetch', async (to: string) => { const name = new URL(to).searchParams.get('name')!; asked.push(name); return Response.json(name.toLowerCase() === 'forbach' ? { results: towns } : name === 'Berlin' ? { results: berlins } : {}) })
+  const first = async (text: string) => (await findPlaces(text))[0]?.name
+  for (const text of ['76596 forbach', 'Forbach 76596', '76596, Forbach', 'Forbach, Germany', 'forbach germany', '76596 Forbach, Baden Wurttemberg']) expect(await first(text), text).toBe('Forbach, Baden-Württemberg, Germany')
+  for (const text of ['Forbach', '57600 Forbach', 'forbach france']) expect(await first(text), text).toBe('Forbach, Grand Est, France')
+  expect(await first('10115 Berlin')).toBe('Berlin, Germany')
+  asked.length = 0
+  expect(await findPlaces('57600')).toEqual([]); expect(await findPlaces(' , ')).toEqual([])
+  expect(asked).toEqual(['57600'])
+  vi.unstubAllGlobals()
 })
 
 test('accepts only real places, and rounds them', () => {

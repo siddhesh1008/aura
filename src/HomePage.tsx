@@ -102,7 +102,7 @@ function Weather({ now }: { now: Date }) {
   const { today, next } = fromToday(out.days, now), sky = skyOf(out.condition, mood) ?? 'cloudy'
   const facts = [
     today && today.high !== null && ['High', whole(today.high)], today && today.low !== null && ['Low', whole(today.low)],
-    out.humidity !== null && ['Humidity', `${Math.round(out.humidity)}%`], out.wind !== null && ['Wind', `${Math.round(out.wind)} ${out.windUnit}`],
+    out.humidity !== null && ['Humidity', `${Math.round(out.humidity)}%`], out.wind !== null && ['Wind', `${Math.round(out.wind)} km/h`],
   ].filter((f) => !!f) as [string, string][]
   return (
     <section className="panel weather" aria-labelledby="weather">

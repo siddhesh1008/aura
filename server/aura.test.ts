@@ -133,11 +133,11 @@ test('shows the weather of the chosen town, without Home Assistant', async () =>
   await vi.waitFor(() => expect(again.text).toContain('"temperature":7'))
   down = true
   expect((await first.ask('GET', 'places?q=paris')).status).toBe(502)
-  await first.ask('PUT', 'weather', { place: places[0], fahrenheit: true })
+  await first.ask('PUT', 'weather', { place: places[0] })
   await vi.waitFor(() => expect(seen.text).toContain('can’t be reached'))
-  expect(asked.at(-1)!.searchParams.get('temperature_unit')).toBe('fahrenheit')
+  expect(asked.at(-1)!.searchParams.get('temperature_unit')).toBe('celsius')
   await first.ask('PUT', 'weather', { place: null })
-  await vi.waitFor(() => expect(seen.text).toContain('{"place":null,"fahrenheit":false,"now":null,"error":""}\n\n'.trim()))
+  await vi.waitFor(() => expect(seen.text).toContain('{"place":null,"now":null,"error":""}\n\n'.trim()))
 })
 
 test('stops after a refused sign-in, so Home Assistant doesn’t ban it', async () => {
