@@ -3,12 +3,12 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { edited, LIST_MAX, readDay, readEdit } from '../src/day'
-import type { Forecast } from '../src/forecast'
 import { entitiesOf, hasUnknown, readHome, type Home } from '../src/home'
 import { allows, isEntityId, type Action, type Entity, type Status } from '../src/protocol'
-import { isWeather, mainWeather } from '../src/weather'
+import { findPlaces } from '../src/outside'
 import { CalendarProblem, createCalendars } from './calendars'
 import { HaLink, redeem, revoke, type Login } from './ha'
+import { createOutside } from './outside'
 import { toService } from './services'
 import { normalizeUrl } from './url'
 
@@ -16,7 +16,7 @@ const BODY_MAX = 5_000_000
 class Problem extends Error { constructor(readonly code: number, message: string) { super(message) } }
 
 export function createApi(env: Record<string, string | undefined>) {
-  const dir = env.DATA_DIR || 'data', homeFile = join(dir, 'home.json'), loginFile = join(dir, 'connection.json'), dayFile = join(dir, 'day.json'), calendarFile = join(dir, 'calendars.json')
+  const dir = env.DATA_DIR || 'data', homeFile = join(dir, 'home.json'), loginFile = join(dir, 'connection.json'), dayFile = join(dir, 'day.json'), calendarFile = join(dir, 'calendars.json'), weatherFile = join(dir, 'weather.json')
   mkdirSync(dir, { recursive: true })
   const load = (file: string): unknown => {
     let text: string
@@ -41,40 +41,20 @@ export function createApi(env: Record<string, string | undefined>) {
   const event = (name: string, data: unknown) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`
   const tell = (name: string, data: unknown) => { const text = event(name, data); for (const v of viewers) v.write(text) }
   const status = (): Status => ({ configured: !!link, managed, ...(link?.status ?? { online: false, url: '', lastSeen: null, error: '' }) })
-  /** Browsers only get what is placed in a room, plus the sun and the weather. */
-  const wanted = (id: string) => used.has(id) || id === 'sun.sun' || (!!id && id === forecast.id)
+  /** Browsers only get what is placed in a room, plus the sun. */
+  const wanted = (id: string) => used.has(id) || id === 'sun.sun'
   const all = () => ({ all: true, gone: [], changed: [...(link?.entities.values() ?? [])].filter((e) => wanted(e.id)) })
   const pulse = setInterval(() => { for (const v of viewers) v.write(': still here\n\n') }, 25_000).unref()
 
   const calendars = createCalendars(load(calendarFile), (data) => save(calendarFile, data), () => tell('calendars', calendars.view()))
 
   // --- weather ---------------------------------------------------------------
-  let forecast: Forecast = { id: '', days: [] }
-  /** Set while Home Assistant is sending the forecast, or is being asked to. */
-  let following: { stop?: () => void } | undefined
-  /** The weather of the rooms, or else the home's main one. */
-  const weatherNow = () => {
-    const ids = [...(link?.entities.keys() ?? [])].filter(isWeather).sort()
-    return ids.find((id) => used.has(id)) || mainWeather(ids) || ids[0] || ''
-  }
-  const followWeather = () => {
-    const id = weatherNow()
-    if (id !== forecast.id) { following?.stop?.(); following = undefined; forecast = { id, days: [] }; tell('forecast', forecast) }
-    if (!id || following || !link?.online) return
-    const mine: { stop?: () => void } = {}
-    following = mine
-    link.forecast(id, (days) => { if (following === mine) { forecast = { id, days }; tell('forecast', forecast) } })
-      .then((stop) => { if (following === mine) mine.stop = stop; else stop() })
-      // Not every weather service has a forecast. The next change of the weather tries again.
-      .catch(() => { if (following === mine) following = undefined })
-  }
+  const outside = createOutside(load(weatherFile), (data) => save(weatherFile, data), () => tell('weather', outside.view()))
 
   const connect = (login: Login) => {
-    link?.close(); following = undefined
+    link?.close()
     link = new HaLink(login, () => tell('status', status()), (changed: Entity[], gone, every) => {
-      // A new connection knows nothing of what the last one followed.
-      if (every) { following = undefined; followWeather(); return tell('states', all()) }
-      if ([...changed.map((e) => e.id), ...gone].some(isWeather)) followWeather()
+      if (every) return tell('states', all())
       const data = { all: false, changed: changed.filter((e) => wanted(e.id)), gone: gone.filter(wanted) }
       if (data.changed.length || data.gone.length) tell('states', data)
     })
@@ -104,7 +84,7 @@ export function createApi(env: Record<string, string | undefined>) {
   const routes: Record<string, (req: IncomingMessage, res: ServerResponse, url: URL) => unknown> = {
     'GET /api/live': (req, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
-      res.write(event('home', home) + event('day', day) + event('calendars', calendars.view()) + event('forecast', forecast) + event('states', all()) + event('status', status()))
+      res.write(event('home', home) + event('day', day) + event('calendars', calendars.view()) + event('weather', outside.view()) + event('states', all()) + event('status', status()))
       viewers.add(res)
       req.on('close', () => viewers.delete(res))
       return res
@@ -117,7 +97,6 @@ export function createApi(env: Record<string, string | undefined>) {
       if (hasUnknown(sent)) throw new Problem(409, 'Not saved. Aura’s server doesn’t know some of this furniture yet. Restart Aura, reload this page and try again.')
       save(homeFile, next)
       home = next; used = entitiesOf(home)
-      followWeather()
       tell('home', home); tell('states', all())
       return home
     },
@@ -136,6 +115,8 @@ export function createApi(env: Record<string, string | undefined>) {
     'POST /api/calendars/change': async (req) => { calendars.change(await body(req)); return {} },
     'POST /api/calendars/remove': async (req) => { calendars.remove(await body(req)); return {} },
     'POST /api/calendars/refresh': async () => { await calendars.refresh(); return {} },
+    'GET /api/places': async (_req, _res, { searchParams }) => { try { return await findPlaces(searchParams.get('q') ?? '', searchParams.get('lang') ?? '') } catch (e: any) { throw new Problem(502, e.message) } },
+    'PUT /api/weather': async (req) => { if (!await outside.change(await body(req))) throw new Problem(400, 'That place can’t be used. Search for your town and choose it from the list.'); return {} },
     'POST /api/act': async (req) => {
       const { entity: id, action } = await body(req) as { entity: string; action: Action }
       const entity = typeof id === 'string' && isEntityId(id) && used.has(id) ? link?.entities.get(id) : undefined
@@ -173,7 +154,7 @@ export function createApi(env: Record<string, string | undefined>) {
     'POST /api/disconnect': async () => {
       if (managed) throw new Problem(409, 'The connection is set in the container’s settings.')
       const old = link?.login
-      link?.close(); link = undefined; following = undefined; followWeather()
+      link?.close(); link = undefined
       rmSync(loginFile, { force: true })
       tell('status', status()); tell('states', all())
       if (old) await revoke(old)
@@ -199,6 +180,6 @@ export function createApi(env: Record<string, string | undefined>) {
     }
   }
   /** Lets go of everything, so a newer copy can take over. Open pages connect again by themselves. */
-  const close = () => { clearInterval(pulse); calendars.close(); link?.close(); for (const v of viewers) v.end(); viewers.clear() }
+  const close = () => { clearInterval(pulse); calendars.close(); outside.close(); link?.close(); for (const v of viewers) v.end(); viewers.clear() }
   return Object.assign(handle, { signedIn, close })
 }

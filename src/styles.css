@@ -71,6 +71,9 @@ nav div a[aria-current], nav .icon[aria-current] { background: var(--raised); co
 .outside dl { flex: 1; display: grid; grid-template-columns: repeat(2, auto); justify-content: end; gap: 4px 18px; margin: 0; font-size: 14px; }
 .outside dl div { display: flex; justify-content: space-between; gap: 10px; }
 .outside dt { color: var(--muted); } .outside dd { margin: 0; white-space: nowrap; }
+.choose { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; }
+.choose b, .choose small { display: block; }
+.weather header .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .days { flex: 1; display: grid; grid-auto-rows: minmax(29px, 1fr); list-style: none; margin: 0; padding: 12px 0 0; }
 .days li { display: grid; grid-template-columns: 40px 22px 36px 1fr 36px; align-items: center; gap: 10px; border-top: 1px solid var(--line); font-size: 14px; }
 .days svg { width: 20px; height: 20px; fill: var(--muted); }
@@ -158,6 +161,7 @@ dialog::backdrop { background: #05070ac7; }
 .sheet ul li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .sheet ul p { flex: 1; }
 .sheet ul small { display: block; padding: 0 9px; }
+.sheet ul b + small { padding: 0; }
 .sheet ul small.bad { color: var(--red); }
 .sheet input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); }
 .sheet ul input { min-height: 32px; padding: 2px 8px; border-color: transparent; background: none; font-weight: 600; }
@@ -171,6 +175,10 @@ dialog::backdrop { background: #05070ac7; }
 .sheet ol { margin: 4px 0; padding-left: 22px; }
 .sheet ol li { padding: 2px 0; }
 .sheet label { margin-top: 6px; }
+.sheet .places { margin: 0; padding: 0; list-style: none; }
+.sheet .places li { padding: 0; }
+.sheet .places button { flex: 1; min-height: 44px; padding: 8px 12px; background: none; text-align: left; justify-content: flex-start; }
+.sheet .places button:hover { background: var(--ground); }
 .sheet .good { color: var(--accent); }
 .sheet p[role=status]:empty { display: none; }
 

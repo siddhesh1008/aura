@@ -44,8 +44,8 @@ export function moodOf(sun: Entity | undefined, now: Date): Mood {
   const hour = now.getHours()
   return hour >= 8 && hour < 17 ? 'day' : hour >= 6 && hour < 20 ? 'dusk' : 'night'
 }
-export function skyOf(weather: Entity | undefined, mood: Mood): Sky | undefined {
-  const sky = weather && SKY_NAMES.find((s) => SKIES[s].states.includes(weather.state))
+export function skyOf(condition: string | undefined, mood: Mood): Sky | undefined {
+  const sky = condition && SKY_NAMES.find((s) => SKIES[s].states.includes(condition)) || undefined
   return sky === 'sunny' && mood === 'night' ? 'night' : sky
 }
 

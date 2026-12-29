@@ -5,14 +5,16 @@ import { CalendarPanel } from './CalendarPanel'
 import { allLights, Icon, LightsButton, useOffline } from './Controls'
 import { byTime, isDue, untilText, whenText, type Day as Plans } from './day'
 import { useDesigner } from './designer'
-import { degrees, isOn, missing, skyOf, summary } from './entities'
-import { dayOf, fromToday, greeting, type Day } from './forecast'
+import { isOn, missing, skyOf, summary } from './entities'
+import { dayOf, fromToday, greeting } from './forecast'
 import type { HomeRoom } from './home'
 import { Notes, Reminders, Tasks } from './Lists'
 import { TEMPLATES } from './model'
+import type { Day } from './outside'
 import { RoomCanvas, useMood } from './RoomCanvas'
 import { useAura, useEvents } from './store'
 import { SKIES, type Sky } from './weather'
+import { WeatherDialog } from './WeatherDialog'
 
 export function useNow() {
   const [now, setNow] = useState(() => new Date())
@@ -71,7 +73,7 @@ function Days({ days }: { days: Day[] }) {
   return (
     <ol className="days">
       {days.map((d) => {
-        const day = dayOf(d.date), sky = skyOf({ id: '', name: '', state: d.condition, attrs: {} }, 'day') ?? 'cloudy'
+        const day = dayOf(d.date), sky = skyOf(d.condition, 'day') ?? 'cloudy'
         return (
           <li key={d.date}>
             <span aria-label={day.toLocaleDateString([], { weekday: 'long' })}>{day.toLocaleDateString([], { weekday: 'short' })}</span>
@@ -87,23 +89,27 @@ function Days({ days }: { days: Day[] }) {
 }
 
 function Weather({ now }: { now: Date }) {
-  const forecast = useAura((s) => s.forecast), e = useAura((s) => s.entities[s.forecast?.id ?? '']), status = useAura((s) => s.status), mood = useMood()
-  if (!e || missing(e)) return (
+  const weather = useAura((s) => s.weather), mood = useMood(), [open, setOpen] = useState(false), { place, now: out, error } = weather ?? {}
+  // The key keeps it open while the panel around it changes.
+  const dialog = open && <WeatherDialog key="dialog" onClose={() => setOpen(false)} />
+  if (!place || !out) return (
     <section className="panel weather" aria-labelledby="weather">
-      <header><h2 id="weather">Weather</h2></header>
-      <p className="hint">{!status?.configured ? <>The weather and your lights come from Home Assistant. <a href="#/home/setup">Connect it in Setup</a></> : !status.online ? 'Waiting for Home Assistant.' : e ? 'The weather isn’t available right now.' : 'Home Assistant has no weather yet. Add a weather service there and it shows up here.'}</p>
+      <header><h2 id="weather">Weather</h2>{place && <button className="text" onClick={() => setOpen(true)}>{place.name.split(',')[0]}</button>}</header>
+      {place ? <p className="hint">{error || 'Getting the weather.'}</p> : weather && <div className="choose"><p><b>See what it’s like outside</b><small>Today, the days ahead, and the view from your rooms’ windows.</small></p><button className="primary" onClick={() => setOpen(true)}>Choose your town</button></div>}
+      {dialog}
     </section>
   )
-  const { today, next } = fromToday(forecast!.days, now), { humidity, wind_speed: wind, wind_speed_unit: unit } = e.attrs, sky = skyOf(e, mood) ?? 'cloudy'
+  const { today, next } = fromToday(out.days, now), sky = skyOf(out.condition, mood) ?? 'cloudy'
   const facts = [
     today && today.high !== null && ['High', whole(today.high)], today && today.low !== null && ['Low', whole(today.low)],
-    typeof humidity === 'number' && ['Humidity', `${Math.round(humidity)}%`], typeof wind === 'number' && ['Wind', `${Math.round(wind)} ${typeof unit === 'string' ? unit : ''}`.trim()],
+    out.humidity !== null && ['Humidity', `${Math.round(out.humidity)}%`], out.wind !== null && ['Wind', `${Math.round(out.wind)} ${out.windUnit}`],
   ].filter((f) => !!f) as [string, string][]
   return (
     <section className="panel weather" aria-labelledby="weather">
-      <header><h2 id="weather">Weather</h2><span>{SKIES[sky].name}</span></header>
-      <div className="outside"><Icon path={SIGNS[sky]} /><p className="num">{degrees(e.attrs.temperature)}</p><dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl></div>
+      <header><h2 id="weather">Weather</h2><span>{SKIES[sky].name}</span><button className="text" title="Change the town" onClick={() => setOpen(true)}>{place.name.split(',')[0]}</button></header>
+      <div className="outside"><Icon path={SIGNS[sky]} /><p className="num">{whole(out.temperature)}</p><dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl></div>
       {!!next.length && <Days days={next.slice(0, 5)} />}
+      {dialog}
     </section>
   )
 }

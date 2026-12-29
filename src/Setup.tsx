@@ -8,7 +8,7 @@ import { CATALOG, type Item, type Mood } from './model'
 import { domainOf, isEntityId } from './protocol'
 import { RoomCanvas } from './RoomCanvas'
 import { request, saveHome, say, useAura } from './store'
-import { isWeather, mainWeather } from './weather'
+import { WeatherDialog } from './WeatherDialog'
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const current = () => useAura.getState().home!
@@ -46,10 +46,10 @@ function RoomSetup({ room, index, count, known }: { room: HomeRoom; index: numbe
   const move = (by: number) => change((h) => { const rooms = [...h.rooms]; rooms.splice(index + by, 0, ...rooms.splice(index, 1)); return { ...h, rooms } })
   const remove = () => { change((h) => ({ ...h, rooms: h.rooms.filter((r) => r.id !== room.id) })); say(`Removed ${room.room.name}.`, { undo: () => change((h) => ({ ...h, rooms: h.rooms.toSpliced(index, 0, room) })) }) }
   const auto = () => {
-    const picks = suggest(room.items, known, room.room.name), weather = room.room.weather || mainWeather(known.map((e) => e.id)), extra = +(weather !== (room.room.weather ?? ''))
-    if (!picks.size && !extra) return say('No clear matches found. Choose the devices yourself below.')
-    changeRoom(room.id, (r) => ({ ...r, room: { ...r.room, ...(weather ? { weather } : {}) }, items: r.items.map((i) => (picks.has(i.id) ? { ...i, entity: picks.get(i.id)! } : i)) }))
-    say(`Matched ${picks.size + extra} ${picks.size + extra === 1 ? 'device' : 'devices'}. Check them below.`)
+    const picks = suggest(room.items, known, room.room.name)
+    if (!picks.size) return say('No clear matches found. Choose the devices yourself below.')
+    changeRoom(room.id, (r) => ({ ...r, items: r.items.map((i) => (picks.has(i.id) ? { ...i, entity: picks.get(i.id)! } : i)) }))
+    say(`Matched ${picks.size} ${picks.size === 1 ? 'device' : 'devices'}. Check them below.`)
   }
   return (
     <details className="room-setup" ref={details}>
@@ -58,7 +58,6 @@ function RoomSetup({ room, index, count, known }: { room: HomeRoom; index: numbe
         <div className="preview"><RoomCanvas room={room} mood="day" mark={mark} /></div>
         <div className="fields">
           <div className="field"><label htmlFor={`${room.id}-name`}>Name</label><Field id={`${room.id}-name`} value={room.room.name} maxLength={60} check={(v) => !!v} onCommit={(name) => changeRoom(room.id, (r) => ({ ...r, room: { ...r.room, name } }))} /></div>
-          <div className="field"><label htmlFor={`${room.id}-weather`}>Weather</label><Field id={`${room.id}-weather`} list="aura-weather" placeholder="weather.home" value={room.room.weather ?? ''} check={(v) => !v || isWeather(v)} onCommit={(v) => changeRoom(room.id, (r) => ({ ...r, room: { ...r.room, weather: v || undefined } }))} /></div>
           {items.map((i) => {
             const id = `${room.id}-${i.id}`, domains = CATALOG[i.type].domains
             return (
@@ -78,6 +77,17 @@ function RoomSetup({ room, index, count, known }: { room: HomeRoom; index: numbe
         </div>
       </div>
     </details>
+  )
+}
+
+function WeatherPlace() {
+  const weather = useAura((s) => s.weather), [open, setOpen] = useState(false)
+  return (
+    <div className="connection">
+      <p><b>{weather?.place?.name ?? 'No town chosen'}</b><small className={weather?.error ? 'bad' : undefined}>{weather?.error || 'Shown on the Today page and in your rooms’ windows. Works without Home Assistant.'}</small></p>
+      <button onClick={() => setOpen(true)}>{weather?.place ? 'Change' : 'Choose your town'}</button>
+      {open && <WeatherDialog onClose={() => setOpen(false)} />}
+    </div>
   )
 }
 
@@ -126,6 +136,10 @@ export function Setup({ result }: { result: string }) {
         <Connection />
       </section>
       <section>
+        <h2>Weather</h2>
+        <WeatherPlace />
+      </section>
+      <section>
         <h2>Rooms</h2>
         {home.rooms.map((r, n) => <RoomSetup key={r.id} room={r} index={n} count={home.rooms.length} known={known} />)}
         <div className="bring">
@@ -141,7 +155,6 @@ export function Setup({ result }: { result: string }) {
         <h2>Daylight</h2>
         <div className="segments" role="group" aria-label="Daylight">{DAYLIGHT.map(([v, text]) => <button key={v} aria-pressed={home.daylight === v} onClick={() => change((h) => ({ ...h, daylight: v as 'auto' | Mood }))}>{text}</button>)}</div>
       </section>
-      <datalist id="aura-weather">{known.filter((e) => isWeather(e.id)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</datalist>
     </main>
   )
 }

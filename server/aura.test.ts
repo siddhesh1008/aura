@@ -15,8 +15,8 @@ const listen = async (server: Server, port = 0) => { await new Promise<void>((r)
 
 const LAMP = 'light.bedroom_table_lamp'
 /** Speaks enough of Home Assistant's protocol to test against. */
-async function fakeHa({ port = 0, refuse = false, weather = [] as string[] } = {}) {
-  const calls: any[] = [], tokens: string[] = [], follows: string[] = []
+async function fakeHa({ port = 0, refuse = false } = {}) {
+  const calls: any[] = [], tokens: string[] = []
   const state = (id: string, s: string, attributes = {}) => ({ entity_id: id, state: s, attributes: { friendly_name: id, ...attributes } })
   const http = createServer(async (req, res) => {
     let body = ''; for await (const c of req) body += c
@@ -35,19 +35,14 @@ async function fakeHa({ port = 0, refuse = false, weather = [] as string[] } = {
       const m = JSON.parse(String(raw)), ok = (result: unknown = null) => ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result }))
       if (m.type === 'auth') { tokens.push(m.access_token); return ws.send(refuse ? '{"type":"auth_invalid"}' : '{"type":"auth_ok"}') }
       if (m.type === 'subscribe_events') { sub = m.id; return ok() }
-      if (m.type === 'get_states') return ok([state(LAMP, 'off', { secret: 'x' }), state('light.not_placed', 'on'), state('binary_sensor.home_office_door', 'off'), state('sun.sun', 'above_horizon', { elevation: 20 }), ...weather.map((id) => state(id, 'rainy', { temperature: 7 }))])
-      if (m.type === 'weather/subscribe_forecast') {
-        if (m.forecast_type !== 'twice_daily') return ws.send(JSON.stringify({ id: m.id, type: 'result', success: false, error: { message: 'not supported' } }))
-        ok(); follows.push(m.entity_id)
-        return ws.send(JSON.stringify({ id: m.id, type: 'event', event: { type: m.forecast_type, forecast: [{ datetime: '2026-12-29T06:00:00+00:00', is_daytime: true, condition: 'snowy', temperature: 5 }] } }))
-      }
+      if (m.type === 'get_states') return ok([state(LAMP, 'off', { secret: 'x' }), state('light.not_placed', 'on'), state('binary_sensor.home_office_door', 'off'), state('sun.sun', 'above_horizon', { elevation: 20 })])
       if (m.type === 'call_service') { calls.push(m); ok(); ws.send(JSON.stringify({ id: sub, type: 'event', event: { event_type: 'state_changed', data: { entity_id: LAMP, new_state: state(LAMP, 'on') } } })) }
     })
   })
   const url = await listen(http, port)
   const stop = () => { wss.clients.forEach((c) => c.terminate()); http.closeAllConnections(); http.close() }
   open.push(stop)
-  return { url, calls, tokens, follows, stop }
+  return { url, calls, tokens, stop }
 }
 
 async function aura(env: Record<string, string> = {}) {
@@ -115,19 +110,35 @@ test('keeps the last state while Home Assistant is away, then reconnects', async
   await vi.waitFor(() => expect(seen.text).toContain('"online":true'), { timeout: 9000 })
 }, 15_000)
 
-test('follows the forecast of the rooms’ weather, also after a reconnect', async () => {
-  const weather = ['weather.home', 'weather.office'], ha = await fakeHa({ weather }), { ask, watch } = await aura({ HA_URL: ha.url, HA_TOKEN: 't' })
-  await online(ask)
-  const seen = await watch()
-  await vi.waitFor(() => expect(seen.text).toContain('{"id":"weather.home","days":[{"date":"2026-12-29T06:00:00+00:00","condition":"snowy","high":5,"low":null}]}'))
-  expect(seen.text).not.toContain('weather.office')
-  const home = testHome(); home.rooms.forEach((r) => { r.room.weather = 'weather.office' })
-  await ask('PUT', 'home', home)
-  await vi.waitFor(() => expect(ha.follows).toEqual(['weather.home', 'weather.office']))
-  ha.stop()
-  const back = await fakeHa({ port: Number(new URL(ha.url).port), weather })
-  await vi.waitFor(() => expect(back.follows).toEqual(['weather.office']), { timeout: 9000 })
-}, 15_000)
+test('shows the weather of the chosen town, without Home Assistant', async () => {
+  const real = fetch, asked: URL[] = []
+  let down = false
+  vi.stubGlobal('fetch', async (to: string, init?: RequestInit) => {
+    const url = new URL(to)
+    if (!url.hostname.endsWith('open-meteo.com')) return real(to, init)
+    asked.push(url)
+    if (down) throw new Error('offline')
+    if (url.hostname.startsWith('geocoding')) return Response.json({ results: [{ name: 'Paris', admin1: 'Texas', country: 'United States', latitude: 33.66, longitude: -95.55 }, { name: 'Paris', country: 'France', latitude: 48.8534, longitude: 2.3488 }] })
+    return Response.json({ utc_offset_seconds: 0, current: { temperature_2m: 7, weather_code: 63 }, daily: { time: ['2026-12-28'], weather_code: [3], temperature_2m_max: [8], temperature_2m_min: [1] } })
+  })
+  open.push(() => vi.unstubAllGlobals())
+  const first = await aura(), seen = await first.watch()
+  const places = await (await first.ask('GET', 'places?q=paris,%20france&lang=en-GB')).json()
+  expect(places).toEqual([{ name: 'Paris, France', lat: 48.85, lon: 2.35 }])
+  expect((await first.ask('PUT', 'weather', { place: places[0] })).status).toBe(200)
+  await vi.waitFor(() => expect(seen.text).toContain('"condition":"rainy","temperature":7'))
+  expect(asked.at(-1)!.searchParams.get('latitude')).toBe('48.85')
+  expect((await first.ask('PUT', 'weather', { place: { name: 'Nowhere' } })).status).toBe(400)
+  const again = await (await aura({ DATA_DIR: first.dir })).watch()
+  await vi.waitFor(() => expect(again.text).toContain('"temperature":7'))
+  down = true
+  expect((await first.ask('GET', 'places?q=paris')).status).toBe(502)
+  await first.ask('PUT', 'weather', { place: places[0], fahrenheit: true })
+  await vi.waitFor(() => expect(seen.text).toContain('can’t be reached'))
+  expect(asked.at(-1)!.searchParams.get('temperature_unit')).toBe('fahrenheit')
+  await first.ask('PUT', 'weather', { place: null })
+  await vi.waitFor(() => expect(seen.text).toContain('{"place":null,"fahrenheit":false,"now":null,"error":""}\n\n'.trim()))
+})
 
 test('stops after a refused sign-in, so Home Assistant doesn’t ban it', async () => {
   const ha = await fakeHa({ refuse: true }), { watch } = await aura({ HA_URL: ha.url, HA_TOKEN: 'old' }), seen = await watch()

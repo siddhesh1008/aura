@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAura } from './store'
 
 /** Where Room Designer runs. It is a separate app, and each browser remembers its address. */
 const KEY = 'aura-room-designer', PORT = '5183'
@@ -29,6 +30,8 @@ export function useDesigner() {
     return () => { over = true; removeEventListener('focus', look) }
   }, [url])
   const save = (input: string) => { const next = designerUrl(input); if (next) { setUrl(next); try { localStorage.setItem(KEY, next) } catch { /* storage is blocked: it lasts until the page closes */ } } }
-  /** Tells Room Designer where to send the finished room. */
-  return { url, found, save, link: `${url}/#aura=${encodeURIComponent(location.origin)}` }
+  const weather = useAura((s) => s.weather), { place } = weather ?? {}
+  /** Tells Room Designer where to send the finished room, and which town's weather belongs in its windows. */
+  const link = `${url}/#${new URLSearchParams({ aura: location.origin, ...(place ? { place: place.name, lat: String(place.lat), lon: String(place.lon), ...(weather!.fahrenheit ? { unit: 'f' } : {}) } : {}) })}`
+  return { url, found, save, link }
 }
