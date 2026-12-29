@@ -1,10 +1,10 @@
 import { designerUrl } from './designer'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { dayKey, eventsOn, monthGrid } from './calendar'
 import { edited, isDue, nextHour, NO_DAY, untilText, whenText } from './day'
 import { testHome } from './fixture'
 import { colourOf, isOn, moodOf, reading, skyOf } from './entities'
-import { conditionOf, readOutside, readPlace } from './outside'
+import { conditionOf, findPlaces, readOutside, readPlace } from './outside'
 import { dayOf, fromToday, greeting, moodAt } from './forecast'
 import { entitiesOf, freeId, parseFile, parseLink, readHome, updated } from './home'
 import { makeItem, TEMPLATES } from './model'
@@ -91,6 +91,21 @@ test('reads the weather service, in the time zone of the place', () => {
 test('knows every kind of weather the service reports', () => {
   for (const code of [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99]) expect(skyOf(conditionOf(code), 'day'), String(code)).toBeTruthy()
   expect([0, 48, 80, 86, 95].map((c) => skyOf(conditionOf(c), 'night'))).toEqual(['night', 'fog', 'rain', 'snow', 'storm'])
+})
+
+test('finds a town by name, with or without its postcode or country', async () => {
+  const asked: string[] = [], at = { latitude: 1, longitude: 1 }
+  const towns = [{ ...at, name: 'Forbach', admin1: 'Grand Est', country: 'France', postcodes: ['57600'] }, { ...at, name: 'Forbach', admin1: 'Baden-Württemberg', country: 'Germany' }]
+  const berlins = [{ ...at, name: 'Berlin', country: 'Germany', population: 3_426_354, postcodes: ['10967'] }, { ...at, name: 'Berlín', country: 'Mexico' }]
+  vi.stubGlobal('fetch', async (to: string) => { const name = new URL(to).searchParams.get('name')!; asked.push(name); return Response.json(name.toLowerCase() === 'forbach' ? { results: towns } : name === 'Berlin' ? { results: berlins } : {}) })
+  const first = async (text: string) => (await findPlaces(text))[0]?.name
+  for (const text of ['76596 forbach', 'Forbach 76596', '76596, Forbach', 'Forbach, Germany', 'forbach germany', '76596 Forbach, Baden Wurttemberg']) expect(await first(text), text).toBe('Forbach, Baden-Württemberg, Germany')
+  for (const text of ['Forbach', '57600 Forbach', 'forbach france']) expect(await first(text), text).toBe('Forbach, Grand Est, France')
+  expect(await first('10115 Berlin')).toBe('Berlin, Germany')
+  asked.length = 0
+  expect(await findPlaces('57600')).toEqual([]); expect(await findPlaces(' , ')).toEqual([])
+  expect(asked).toEqual(['57600'])
+  vi.unstubAllGlobals()
 })
 
 test('accepts only real places, and rounds them', () => {
