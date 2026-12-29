@@ -78,8 +78,8 @@ test('locks and garage doors can’t be opened', () => {
 const HOUR = 3_600_000
 test('reads the weather service, in the time zone of the place', () => {
   const daily = { time: ['2026-12-28', '2026-12-29'], weather_code: [65, 71], temperature_2m_max: [9.4, null], temperature_2m_min: [3, -1], sunrise: ['2026-12-28T07:00', '2026-12-29T07:00'], sunset: ['2026-12-28T17:00', '2026-12-29T17:00'] }
-  const out = readOutside({ utc_offset_seconds: 19_800, current: { temperature_2m: 7.6, relative_humidity_2m: 80, weather_code: 2, wind_speed_10m: 5 }, current_units: { wind_speed_10m: 'mp/h' }, daily })
-  expect(out).toMatchObject({ condition: 'partlycloudy', temperature: 7.6, humidity: 80, wind: 5, windUnit: 'mph' })
+  const out = readOutside({ utc_offset_seconds: 19_800, current: { temperature_2m: 7.6, relative_humidity_2m: 80, weather_code: 2, wind_speed_10m: 5 }, daily })
+  expect(out).toMatchObject({ condition: 'partlycloudy', temperature: 7.6, humidity: 80, wind: 5 })
   expect(out.days).toEqual([{ date: '2026-12-28T00:00', condition: 'pouring', high: 9.4, low: 3 }, { date: '2026-12-29T00:00', condition: 'snowy', high: null, low: -1 }])
   const up = Date.parse('2026-12-28T07:00:00+05:30')
   expect(out.sun[0]).toEqual([up, up + 10 * HOUR])

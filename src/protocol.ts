@@ -18,7 +18,7 @@ export interface Status {
 }
 
 /** The weather outside. `now` is empty until it is known. */
-export interface WeatherNow { place: Place | null; fahrenheit: boolean; now: Outside | null; error: string }
+export interface WeatherNow { place: Place | null; now: Outside | null; error: string }
 
 export type Action =
   | { do: 'power'; on: boolean }

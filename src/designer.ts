@@ -30,8 +30,8 @@ export function useDesigner() {
     return () => { over = true; removeEventListener('focus', look) }
   }, [url])
   const save = (input: string) => { const next = designerUrl(input); if (next) { setUrl(next); try { localStorage.setItem(KEY, next) } catch { /* storage is blocked: it lasts until the page closes */ } } }
-  const weather = useAura((s) => s.weather), { place } = weather ?? {}
+  const place = useAura((s) => s.weather?.place)
   /** Tells Room Designer where to send the finished room, and which town's weather belongs in its windows. */
-  const link = `${url}/#${new URLSearchParams({ aura: location.origin, ...(place ? { place: place.name, lat: String(place.lat), lon: String(place.lon), ...(weather!.fahrenheit ? { unit: 'f' } : {}) } : {}) })}`
+  const link = `${url}/#${new URLSearchParams({ aura: location.origin, ...(place ? { place: place.name, lat: String(place.lat), lon: String(place.lon) } : {}) })}`
   return { url, found, save, link }
 }
