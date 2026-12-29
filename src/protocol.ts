@@ -1,3 +1,5 @@
+import type { Outside, Place } from './outside'
+
 /** What the browser and Aura's server say to each other. */
 
 export interface Entity { id: string; name: string; state: string; attrs: Record<string, unknown> }
@@ -14,6 +16,9 @@ export interface Status {
   /** The connection comes from the container's settings and can't be changed in the browser. */
   managed: boolean
 }
+
+/** The weather outside. `now` is empty until it is known. */
+export interface WeatherNow { place: Place | null; fahrenheit: boolean; now: Outside | null; error: string }
 
 export type Action =
   | { do: 'power'; on: boolean }
@@ -47,7 +52,6 @@ export const ATTRS = [
   'brightness', 'rgb_color', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin', 'supported_color_modes',
   'current_temperature', 'temperature', 'target_temp_step', 'min_temp', 'max_temp', 'hvac_action', 'hvac_modes',
   'volume_level', 'media_title', 'media_artist', 'current_position', 'device_class', 'unit_of_measurement', 'temperature_unit', 'elevation',
-  'humidity', 'wind_speed', 'wind_speed_unit',
 ]
 
 /** The state an action should lead to. Shown at once, until Home Assistant reports the real one. */

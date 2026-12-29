@@ -4,7 +4,8 @@ import { dayKey, eventsOn, monthGrid } from './calendar'
 import { edited, isDue, nextHour, NO_DAY, untilText, whenText } from './day'
 import { testHome } from './fixture'
 import { colourOf, isOn, moodOf, reading, skyOf } from './entities'
-import { dayOf, fromToday, greeting, readForecast } from './forecast'
+import { conditionOf, readOutside, readPlace } from './outside'
+import { dayOf, fromToday, greeting, moodAt } from './forecast'
 import { entitiesOf, freeId, parseFile, parseLink, readHome, updated } from './home'
 import { makeItem, TEMPLATES } from './model'
 import { allows, type Entity } from './protocol'
@@ -14,7 +15,7 @@ const e = (id: string, state: string, attrs = {}): Entity => ({ id, name: id, st
 test('a home survives being saved and read', () => {
   const home = testHome()
   expect(readHome(JSON.parse(JSON.stringify(home)))).toEqual(home)
-  expect(entitiesOf(home).size).toBe(5)
+  expect(entitiesOf(home).size).toBe(4)
 })
 
 test('reads Room Designer files, using the preset’s name', () => {
@@ -64,7 +65,7 @@ test('understands Home Assistant states', () => {
   expect(reading(e('sensor.a', '21.44', { unit_of_measurement: '°C' }))).toBe('21.4°')
   expect(reading(e('binary_sensor.a', 'on', { device_class: 'door' }))).toBe('Open')
   expect(moodOf(e('sun.sun', '', { elevation: -10 }), new Date())).toBe('night')
-  expect(skyOf(e('weather.a', 'pouring'), 'day')).toBe('rain')
+  expect(skyOf('pouring', 'day')).toBe('rain')
   expect(colourOf(makeItem('tableLamp'), e('light.a', 'on', { rgb_color: [255, 0, 16] }))).toBe('#ff0010')
 })
 
@@ -74,19 +75,31 @@ test('locks and garage doors can’t be opened', () => {
   expect(allows(e('cover.blind', 'closed', { device_class: 'blind' }), { do: 'open' })).toBe(true)
 })
 
-test('reads daily and half-day forecasts', () => {
-  expect(readForecast([{ datetime: '2026-12-28T12:00:00+05:30', condition: 'rainy', temperature: 9.4, templow: 3 }, { datetime: 'soon' }, null])).toEqual([{ date: '2026-12-28T12:00:00+05:30', condition: 'rainy', high: 9.4, low: 3 }])
-  const half = readForecast([
-    { datetime: '2026-12-28T18:00:00-05:00', is_daytime: false, condition: 'clear-night', temperature: 1 },
-    { datetime: '2026-12-29T06:00:00-05:00', is_daytime: true, condition: 'sunny', temperature: 8 },
-    { datetime: '2026-12-29T18:00:00-05:00', is_daytime: false, condition: 'cloudy', temperature: 2 },
-  ])
-  expect(half.map((d) => [d.condition, d.high, d.low])).toEqual([['clear-night', null, 1], ['sunny', 8, 2]])
-  expect(readForecast({})).toEqual([])
+const HOUR = 3_600_000
+test('reads the weather service, in the time zone of the place', () => {
+  const daily = { time: ['2026-12-28', '2026-12-29'], weather_code: [65, 71], temperature_2m_max: [9.4, null], temperature_2m_min: [3, -1], sunrise: ['2026-12-28T07:00', '2026-12-29T07:00'], sunset: ['2026-12-28T17:00', '2026-12-29T17:00'] }
+  const out = readOutside({ utc_offset_seconds: 19_800, current: { temperature_2m: 7.6, relative_humidity_2m: 80, weather_code: 2, wind_speed_10m: 5 }, current_units: { wind_speed_10m: 'mp/h' }, daily })
+  expect(out).toMatchObject({ condition: 'partlycloudy', temperature: 7.6, humidity: 80, wind: 5, windUnit: 'mph' })
+  expect(out.days).toEqual([{ date: '2026-12-28T00:00', condition: 'pouring', high: 9.4, low: 3 }, { date: '2026-12-29T00:00', condition: 'snowy', high: null, low: -1 }])
+  const up = Date.parse('2026-12-28T07:00:00+05:30')
+  expect(out.sun[0]).toEqual([up, up + 10 * HOUR])
+  expect([-3 * HOUR, 0, 3 * HOUR, 10 * HOUR, 14 * HOUR].map((t) => moodAt(out.sun, new Date(up + t)))).toEqual(['night', 'dusk', 'day', 'dusk', 'night'])
+  expect(moodAt([], new Date())).toBeUndefined()
+  expect(() => readOutside({ error: true })).toThrow('can’t be read')
+})
+
+test('knows every kind of weather the service reports', () => {
+  for (const code of [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99]) expect(skyOf(conditionOf(code), 'day'), String(code)).toBeTruthy()
+  expect([0, 48, 80, 86, 95].map((c) => skyOf(conditionOf(c), 'night'))).toEqual(['night', 'fog', 'rain', 'snow', 'storm'])
+})
+
+test('accepts only real places, and rounds them', () => {
+  expect(readPlace({ name: ' Lisbon,  Portugal ', lat: 38.72509, lon: -9.1498, more: 1 })).toEqual({ name: 'Lisbon, Portugal', lat: 38.73, lon: -9.15 })
+  for (const odd of [null, {}, { name: 'A', lat: '1', lon: 1 }, { name: 'A', lat: 91, lon: 0 }, { name: ' ', lat: 1, lon: 1 }]) expect(readPlace(odd)).toBeUndefined()
 })
 
 test('puts a forecast on the right day', () => {
-  const day = (date: string) => ({ date, condition: 'sunny', high: 1, low: 0 }), days = [day('2026-12-27T00:00:00+00:00'), day('2026-12-28T00:00:00+00:00'), day('2026-12-29T00:00:00Z')]
+  const day = (date: string) => ({ date, condition: 'sunny', high: 1, low: 0 }), days = [day('2026-12-27T00:00'), day('2026-12-28T00:00'), day('2026-12-29T00:00')]
   expect(dayOf(days[1].date).getDate()).toBe(28)
   const { today, next } = fromToday(days, new Date(2026, 11, 28, 22))
   expect([today, next]).toEqual([days[1], [days[2]]])

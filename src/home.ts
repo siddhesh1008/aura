@@ -137,4 +137,4 @@ export function updated(old: HomeRoom, next: Design): HomeRoom {
   return { id: old.id, room: { ...next.room, ...(weather ? { weather } : {}) }, items }
 }
 
-export const entitiesOf = ({ rooms }: Home) => new Set(rooms.flatMap(({ room, items }) => [room.weather ?? '', ...items.map((i) => i.entity)]).filter(Boolean))
+export const entitiesOf = ({ rooms }: Home) => new Set(rooms.flatMap(({ items }) => items.map((i) => i.entity)).filter(Boolean))

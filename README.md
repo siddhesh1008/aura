@@ -107,7 +107,7 @@ Lamps show their real brightness and colour. Radiators glow while they heat, doo
 
 You don't need to know how to code. You paste one line, and Aura sets itself up together with [Room Designer](https://github.com/siddhesh1008/room-designer), where you draw your rooms. Most of the time is waiting.
 
-**You need** a Mac, a Windows PC or a Linux computer. Aura works while that computer is on, so one that always runs is best. For lights and weather you also need [Home Assistant](https://www.home-assistant.io). Everything else works without it.
+**You need** a Mac, a Windows PC or a Linux computer. Aura works while that computer is on, so one that always runs is best. For lights and other devices you also need [Home Assistant](https://www.home-assistant.io). Everything else works without it.
 
 ### Step 1. Install Docker Desktop
 
@@ -260,10 +260,10 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 
 ## Good to know
 
-- Calendars, to-do, reminders and notes work without Home Assistant. Anyone who can open your Aura can read them.
+- Weather, calendars, to-do, reminders and notes work without Home Assistant. Anyone who can open your Aura can read them.
 - Aura checks your calendars every 15 minutes. Google, Apple and Outlook can take longer to pass on a change.
 - Reminders show up on every open Aura screen. They aren't sent to your phone yet.
-- The weather comes from Home Assistant. If you have more than one weather service, Aura uses the one set in your rooms.
+- The weather comes from [Open-Meteo](https://open-meteo.com), which is free for personal use and needs no account. Choose your town on the Today page. Aura sends Open-Meteo only what you search for and the town's position, and asks for new weather every 15 minutes.
 - To change the furniture in a room, edit it in Room Designer and choose **Add to Aura** again, then **Update room**. Devices stay connected where Aura can tell which is which.
 - You can also add rooms from files. In Room Designer, open **Presets** and choose **Download**.
 - The password isn't encrypted if you open Aura over plain HTTP.
@@ -288,6 +288,7 @@ Built with React, Three.js and TypeScript. The server needs only Node.js and [ic
 | `server/ics.ts` | Time zones and repeating events |
 | `src/day.ts` | How those are stored, checked and changed |
 | `src/designer.ts` | Finds Room Designer and links to it |
+| `src/outside.ts`, `server/outside.ts` | Weather from Open-Meteo |
 | `src/entities.ts` | What Home Assistant's states mean for a room |
 | `src/home.ts` | Reading and checking room files |
 | `server/ha.ts` | Connection to Home Assistant |
@@ -302,7 +303,7 @@ npm test
 npm run build     # app and server in dist/
 ```
 
-`model.ts`, `weather.ts`, `match.ts`, `furniture.ts` and `sky.ts` come from Room Designer. When you add furniture there, copy them across.
+`model.ts`, `weather.ts`, `match.ts`, `furniture.ts` and `sky.ts` come from Room Designer. When you add furniture there, copy them across. Both apps also share `src/outside.ts`, so keep the two copies the same.
 
 To connect without signing in through the browser, set `HA_URL` and `HA_TOKEN` in `.env`.
 

@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import type { Calendars, CalEvent } from './calendar'
 import { edited, type Day, type Edit } from './day'
-import type { Forecast } from './forecast'
 import type { Home } from './home'
-import { applied, type Action, type Entities, type Status } from './protocol'
+import { applied, type Action, type Entities, type Status, type WeatherNow } from './protocol'
 
 /** How long to show what a tap should do before believing Home Assistant's own state again. */
 const HOPE_MS = 4000
@@ -16,7 +15,7 @@ interface State {
   /** What the rooms show: reported states, with recent taps on top. */
   entities: Entities
   status?: Status
-  forecast?: Forecast
+  weather?: WeatherNow
   /** Whether the browser can talk to Aura's server. */
   linked: boolean
   /** The room to show open in Setup, just after it arrived. */
@@ -63,7 +62,7 @@ export function openLive() {
   on<Home>('home', (home) => set({ home }))
   on<Told>('day', (day) => { told = day; showDay() })
   on<Calendars>('calendars', (calendars) => set({ calendars }))
-  on<Forecast>('forecast', (forecast) => set({ forecast }))
+  on<WeatherNow>('weather', (weather) => set({ weather }))
   on<Status>('status', (status) => set({ status }))
   on<{ all: boolean; changed: Entities[string][]; gone: string[] }>('states', ({ all, changed, gone }) => {
     if (all) { reported = {}; [...hopes.keys()].forEach(forget) }
