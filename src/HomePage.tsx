@@ -11,6 +11,8 @@ import type { HomeRoom } from './home'
 import { Notes, Reminders, Tasks } from './Lists'
 import { TEMPLATES } from './model'
 import type { Day } from './outside'
+import { toMention } from './printer'
+import { PrintLine } from './PrinterPage'
 import { RoomCanvas, useMood } from './RoomCanvas'
 import { useAura, useEvents } from './store'
 import { SKIES, type Sky } from './weather'
@@ -53,12 +55,13 @@ function Now({ now, plans }: { now: Date; plans: Plans }) {
   const parts = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).formatToParts(now)
   const half = parts.find((p) => p.type === 'dayPeriod')?.value
   const clock = parts.filter((p) => p.type !== 'dayPeriod' && p.value.trim())
-  const events = useEvents(dayKey(now), dayKey(addDays(now, 7))), next = nextUp(now, plans.reminders, events), left = plans.tasks.filter((t) => !t.done).length
+  const events = useEvents(dayKey(now), dayKey(addDays(now, 7))), next = nextUp(now, plans.reminders, events), printer = toMention(useAura((s) => s.printers) ?? [], now), left = plans.tasks.filter((t) => !t.done).length
   return (
     <section className="panel now" aria-label="Now">
       <header><h1>{greeting(now)}</h1><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}</span></header>
       <time className="num">{clock.map((p, i) => p.type === 'literal' ? <i key={i}>{p.value.trim()}</i> : p.value)}{half && <small>{half}</small>}</time>
       <p className="next">{next ? <><b className={next.due ? 'late' : undefined}>{next.due ? 'Due' : 'Next'}</b> <span>{next.text}</span> <small>{next.when}</small></> : <span>{left ? `${left} ${left === 1 ? 'task' : 'tasks'} left` : 'Nothing planned'}</span>}</p>
+      {printer && <PrintLine printer={printer} />}
       <Ruler now={now} reminders={plans.reminders} events={events} />
     </section>
   )

@@ -223,6 +223,50 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bord
 .stepper { display: flex; align-items: center; justify-content: space-between; background: var(--ground); border-radius: 4px; padding: 4px; margin: 4px 0; }
 .stepper output { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+/* 3D printers */
+.progress { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+.progress[data-phase=paused] i, .progress[data-phase=failed] i { background: var(--warn); }
+.print-line { display: block; margin: -4px 0 16px; text-decoration: none; }
+.print-line .next { margin: 0 0 8px; }
+.printers { width: 100%; max-width: 1280px; margin: 0 auto; padding: 4px 20px 24px; display: grid; gap: 28px; align-content: start; }
+.printer { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto 1fr; gap: 12px; }
+.print { grid-row: 1 / 3; padding: 20px 24px 24px; }
+.print h1 { font-size: 20px; }
+.print:only-child { grid-column: 1 / 3; }
+.printer[data-away=true] :is(.percent, .progress, dl, .facts, .feeder) { opacity: .5; }
+.away { margin-bottom: 12px; padding: 9px 12px; border: 1px solid var(--warn); border-radius: 4px; font-size: 15px; }
+.phase { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.phase b { color: var(--accent); }
+.phase[data-phase=paused] b, .phase[data-phase=failed] b { color: var(--warn); }
+.phase[data-phase=idle] b, .phase[data-phase=cancelled] b { color: var(--text); }
+.percent { font-size: clamp(88px, 11vw, 168px); line-height: 1; letter-spacing: -.08em; margin: 12px 0 20px -.05em; }
+.percent small { margin-left: .3em; font-size: .3em; letter-spacing: 0; }
+.print .progress { height: 6px; border-radius: 3px; }
+.job-name { margin-top: 16px; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
+.print dl { display: flex; flex-wrap: wrap; gap: 16px 40px; margin: 20px 0 0; }
+.print dt { color: var(--muted); font-size: 14px; }
+.print dd { margin: 2px 0 0; font-size: 20px; }
+.notices { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.notices b, .notices > span { display: block; }
+.facts li { display: grid; grid-template-columns: 1fr auto 72px; align-items: baseline; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.facts b { font-size: 20px; font-weight: 400; }
+.facts small { text-align: right; }
+.facts [data-hot=true] b { color: var(--warn); }
+.feeder { padding: 10px 0; border-top: 1px solid var(--line); }
+.feeder p { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.feeder li { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.feeder li i { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #6b7985; }
+.feeder li i[data-clear=true] { background: repeating-conic-gradient(#6b7985 0 25%, transparent 0 50%) 0 0 / 8px 8px; }
+.feeder li span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.feeder [data-used=true] i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.feeder [data-used=true] small { color: var(--accent); }
+.stack { display: grid; gap: 4px; }
+.connection + .connection, .connection + .bring { margin-top: 8px; }
+.setup .printer-card input:not([type=range]) { min-height: 36px; margin: 0 0 2px -9px; padding: 4px 8px; border-color: transparent; background: none; font-weight: 600; }
+.setup .printer-card input:not([type=range]):is(:hover, :focus) { border-color: var(--line); background: var(--ground); }
+.setup .danger { background: var(--red); color: #3a0d07; font-weight: 600; }
+
 .arrival { width: 100%; max-width: 1040px; margin: auto; padding: 24px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: center; gap: 24px; }
 .arrival h1 { font-size: 34px; line-height: 1.1; overflow-wrap: anywhere; }
 .arrival p { margin: 12px 0; max-width: 32em; }
@@ -290,6 +334,10 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bord
   .look { flex: none; height: min(76vw, 460px); }
   .month { grid-template-columns: minmax(0, 1fr); }
   .month .grid { grid-template-rows: 20px repeat(6, 44px); }
+  .printers { padding: 4px 12px 24px; }
+  .printer { display: flex; flex-direction: column; }
+  .print { padding: 16px; }
+  .percent { font-size: 27vw; }
   .agenda { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .sheet { padding: 14px 14px 18px; }
   .room-setup-body { grid-template-columns: minmax(0, 1fr); }

@@ -5,6 +5,8 @@ import { designerUrl, useDesigner } from './designer'
 import { FILE_MAX, freeId, parseFile, type Home, type HomeRoom } from './home'
 import { connectable, suggest, type HaEntity } from './match'
 import { CATALOG, type Item, type Mood } from './model'
+import { isBusy, PHASES, type Printer } from './printer'
+import { PrinterDialog } from './PrinterDialog'
 import { domainOf, isEntityId } from './protocol'
 import { RoomCanvas } from './RoomCanvas'
 import { request, saveHome, say, useAura } from './store'
@@ -91,6 +93,31 @@ function WeatherPlace() {
   )
 }
 
+function PrinterCard({ printer: p }: { printer: Printer }) {
+  const [sure, setSure] = useState(false), send = (path: string, data: object) => void request('POST', path, data).catch((e) => say(message(e), { bad: true }))
+  const doing = p.online ? p.report && `${PHASES[p.report.phase]}${isBusy(p.report) ? `, ${p.report.percent}%` : ''}` : p.error || 'Connecting to the printer.'
+  return (
+    <div className="connection printer-card">
+      <p><Field id={`printer-${p.id}`} aria-label={`Name of ${p.name}`} value={p.name} maxLength={40} check={(v) => !!v} onCommit={(name) => send('printers/change', { id: p.id, name })} /><small className={!p.online && p.error ? 'bad' : undefined}>{[p.model !== p.name && p.model, p.host, doing].filter(Boolean).join(' · ')}</small></p>
+      {sure ? <><button className="danger" onClick={() => send('printers/remove', { id: p.id })}>Remove it</button><button onClick={() => setSure(false)}>Keep it</button></> : <button onClick={() => setSure(true)}>Remove</button>}
+    </div>
+  )
+}
+
+function Printers() {
+  const printers = useAura((s) => s.printers), [open, setOpen] = useState(false)
+  return (
+    <>
+      {printers?.map((p) => <PrinterCard key={p.id} printer={p} />)}
+      <div className="bring">
+        <button onClick={() => setOpen(true)}>Add a printer</button>
+        <small>Follow your prints in Aura. Works with Bambu Lab printers on your network, and only reads from them.</small>
+      </div>
+      {open && <PrinterDialog onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
 const DAYLIGHT: [Home['daylight'], string][] = [['auto', 'Follow the sun'], ['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night']]
 
 function Designer({ first }: { first: boolean }) {
@@ -138,6 +165,10 @@ export function Setup({ result }: { result: string }) {
       <section>
         <h2>Weather</h2>
         <WeatherPlace />
+      </section>
+      <section>
+        <h2>Printers</h2>
+        <Printers />
       </section>
       <section>
         <h2>Rooms</h2>

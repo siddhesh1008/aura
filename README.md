@@ -42,6 +42,7 @@ A dashboard with your calendars, to-do list, reminders, notes and weather, on to
 - **What's next.** The clock counts down to your next event or reminder.
 - **To-do, reminders and notes.** Add something on your phone and it shows up on the tablet on the wall.
 - **Weather and home.** Today, the next five days, and a room of your choice, live.
+- **3D prints.** See how far your Bambu Lab printer is and when it will be done.
 
 <br>
 
@@ -214,6 +215,18 @@ You can add up to 20. Aura can only read them, never change them. Keep the links
 2. Enter your Home Assistant address, such as `http://192.168.1.20:8123`. You can find the numbers in Home Assistant under **Settings**, **System**, **Network**.
 3. Sign in on Home Assistant's own page. Aura never sees your password.
 
+### Follow your 3D printer
+
+Works with Bambu Lab printers on the same network as Aura. It is made for the X2D, and other models should work too.
+
+1. On the printer's screen, open the settings. Note the **IP address** and the **access code** on the **LAN Only** page, and the **serial number**.
+2. In Aura, choose the gear at the top right, then **Add a printer**, and type them in.
+
+The Today page then shows the current print, and the **Printer** page shows its layers, temperatures and filament. Aura tells you when a print finishes, fails or needs you.
+
+> [!TIP]
+> Leave **LAN Only** switched off on the printer. Bambu Handy then keeps working from anywhere. If the address or access code changes, add the printer again with the new ones.
+
 ### Draw your rooms
 
 1. On the Today page, choose **Add a room**. Room Designer opens. If you already have rooms, choose the gear and then **Design a room**.
@@ -241,9 +254,10 @@ In Home Assistant, go to **Settings**, then **Dashboards**, and add a **Webpage*
 | Aura can't find Home Assistant | Use the address with numbers. Names ending in `.local` often don't work inside Docker |
 | **Room Designer isn't running** | Paste the line again. If another program uses number 5183, close it first |
 | A calendar link isn't accepted | Copy the whole link again. For Google, it must be the **secret** address |
+| Aura can't reach your printer | Check that it's on and that its IP address is still the same. Your router can give it a fixed one |
 | A device says **Not found** | Its name changed in Home Assistant. Choose it again in Setup |
 
-Still stuck? [Open an issue](https://github.com/siddhesh1008/aura/issues) and say what you see. Leave out passwords and calendar links.
+Still stuck? [Open an issue](https://github.com/siddhesh1008/aura/issues) and say what you see. Leave out passwords, access codes and calendar links.
 
 <br>
 
@@ -253,6 +267,7 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 
 - **Your sign-in stays on the server.** It is never sent to your phone or tablet, and Aura never sees your Home Assistant password.
 - **Your calendar links stay on the server too.** Anyone who has such a link can read the calendar, so Aura never shows it again.
+- **So does your printer's access code.** Aura only reads from the printer. It can't start, pause or stop a print.
 - **Only what you place in a room can be controlled.** Locks, garage doors, gates and doors only show their state.
 - **It copes when Home Assistant is offline.** You see how things were, the controls pause, and Aura reconnects by itself.
 
@@ -262,7 +277,7 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 
 - Weather, calendars, to-do, reminders and notes work without Home Assistant. Anyone who can open your Aura can read them.
 - Aura checks your calendars every 15 minutes. Google, Apple and Outlook can take longer to pass on a change.
-- Reminders show up on every open Aura screen. They aren't sent to your phone yet.
+- Reminders and news from your printer show up on every open Aura screen. They aren't sent to your phone yet.
 - The weather comes from [Open-Meteo](https://open-meteo.com), which is free for personal use and needs no account. Choose your town on the Today page. Aura sends Open-Meteo only what you search for and the town's position, and asks for new weather every 15 minutes.
 - To change the furniture in a room, edit it in Room Designer and choose **Add to Aura** again, then **Update room**. Devices stay connected where Aura can tell which is which.
 - You can also add rooms from files. In Room Designer, open **Presets** and choose **Download**.
@@ -287,6 +302,8 @@ Built with React, Three.js and TypeScript. The server needs only Node.js and [ic
 | `server/calendars.ts` | Reading calendar links and keeping them up to date |
 | `server/ics.ts` | Time zones and repeating events |
 | `src/day.ts` | How those are stored, checked and changed |
+| `src/printer.ts`, `src/PrinterPage.tsx` | What Aura knows about any 3D printer, and its page |
+| `server/printers/` | Connection to printers, with one file for each brand |
 | `src/designer.ts` | Finds Room Designer and links to it |
 | `src/outside.ts`, `server/outside.ts` | Weather from Open-Meteo |
 | `src/entities.ts` | What Home Assistant's states mean for a room |
@@ -305,6 +322,8 @@ npm run build     # app and server in dist/
 
 `model.ts`, `weather.ts`, `match.ts`, `furniture.ts` and `sky.ts` come from Room Designer. When you add furniture there, copy them across. Both apps also share `src/outside.ts`, so keep the two copies the same.
 
+To support another brand of printer, write a connector like `server/printers/bambu.ts` and add it to `server/printers/index.ts`. The pages need no changes. Bambu Lab's public certificates come from [ha-bambulab](https://github.com/greghesp/ha-bambulab).
+
 To connect without signing in through the browser, set `HA_URL` and `HA_TOKEN` in `.env`.
 
 </details>
@@ -315,4 +334,4 @@ To connect without signing in through the browser, set `HA_URL` and `HA_TOKEN` i
 
 [MIT](LICENSE) © 2026 Siddhesh Salunkhe
 
-<sub>Aura is an independent project. It isn't connected to or endorsed by Home Assistant.</sub>
+<sub>Aura is an independent project. It isn't connected to or endorsed by Home Assistant or Bambu Lab.</sub>
