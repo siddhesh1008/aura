@@ -95,16 +95,16 @@ test('knows every kind of weather the service reports', () => {
 
 test('finds a town by name, with or without its postcode or country', async () => {
   const asked: string[] = [], at = { latitude: 1, longitude: 1 }
-  const towns = [{ ...at, name: 'Forbach', admin1: 'Grand Est', country: 'France', postcodes: ['57600'] }, { ...at, name: 'Forbach', admin1: 'Baden-Württemberg', country: 'Germany' }]
+  const towns = [{ ...at, name: 'Neustadt', admin1: 'Upper Austria', country: 'Austria', postcodes: ['4710'] }, { ...at, name: 'Neustadt', admin1: 'Thüringen', country: 'Germany' }]
   const berlins = [{ ...at, name: 'Berlin', country: 'Germany', population: 3_426_354, postcodes: ['10967'] }, { ...at, name: 'Berlín', country: 'Mexico' }]
-  vi.stubGlobal('fetch', async (to: string) => { const name = new URL(to).searchParams.get('name')!; asked.push(name); return Response.json(name.toLowerCase() === 'forbach' ? { results: towns } : name === 'Berlin' ? { results: berlins } : {}) })
+  vi.stubGlobal('fetch', async (to: string) => { const name = new URL(to).searchParams.get('name')!; asked.push(name); return Response.json(name.toLowerCase() === 'neustadt' ? { results: towns } : name === 'Berlin' ? { results: berlins } : {}) })
   const first = async (text: string) => (await findPlaces(text))[0]?.name
-  for (const text of ['76596 forbach', 'Forbach 76596', '76596, Forbach', 'Forbach, Germany', 'forbach germany', '76596 Forbach, Baden Wurttemberg']) expect(await first(text), text).toBe('Forbach, Baden-Württemberg, Germany')
-  for (const text of ['Forbach', '57600 Forbach', 'forbach france']) expect(await first(text), text).toBe('Forbach, Grand Est, France')
+  for (const text of ['99762 neustadt', 'Neustadt 99762', '99762, Neustadt', 'Neustadt, Germany', 'neustadt germany', '99762 Neustadt, Thuringen']) expect(await first(text), text).toBe('Neustadt, Thüringen, Germany')
+  for (const text of ['Neustadt', '4710 Neustadt', 'neustadt austria']) expect(await first(text), text).toBe('Neustadt, Upper Austria, Austria')
   expect(await first('10115 Berlin')).toBe('Berlin, Germany')
   asked.length = 0
-  expect(await findPlaces('57600')).toEqual([]); expect(await findPlaces(' , ')).toEqual([])
-  expect(asked).toEqual(['57600'])
+  expect(await findPlaces('4710')).toEqual([]); expect(await findPlaces(' , ')).toEqual([])
+  expect(asked).toEqual(['4710'])
   vi.unstubAllGlobals()
 })
 
