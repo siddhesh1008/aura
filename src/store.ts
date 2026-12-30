@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { Calendars, CalEvent } from './calendar'
 import { edited, type Day, type Edit } from './day'
 import type { Home } from './home'
+import { newsOf, type Phase, type Printer } from './printer'
 import { applied, type Action, type Entities, type Status, type WeatherNow } from './protocol'
 
 /** How long to show what a tap should do before believing Home Assistant's own state again. */
@@ -16,6 +17,7 @@ interface State {
   entities: Entities
   status?: Status
   weather?: WeatherNow
+  printers?: Printer[]
   /** Whether the browser can talk to Aura's server. */
   linked: boolean
   /** The room to show open in Setup, just after it arrived. */
@@ -45,6 +47,14 @@ export async function request<T>(method: string, path: string, data?: unknown): 
   return answer
 }
 
+const phases = new Map<string, Phase>()
+/** Says when a print finishes, stops or needs someone, on whichever page is open. */
+function hearPrinters(printers: Printer[]) {
+  const news = printers.flatMap((p) => { const was = phases.get(p.id); if (p.report) phases.set(p.id, p.report.phase); return (was && newsOf(was, p)) || [] })
+  set({ printers })
+  if (news.length) say(news.map((n) => n.text).join(' '), { bad: news.some((n) => n.bad) })
+}
+
 let live: EventSource | undefined
 let again: ReturnType<typeof setTimeout> | undefined
 
@@ -63,6 +73,7 @@ export function openLive() {
   on<Told>('day', (day) => { told = day; showDay() })
   on<Calendars>('calendars', (calendars) => set({ calendars }))
   on<WeatherNow>('weather', (weather) => set({ weather }))
+  on<Printer[]>('printers', hearPrinters)
   on<Status>('status', (status) => set({ status }))
   on<{ all: boolean; changed: Entities[string][]; gone: string[] }>('states', ({ all, changed, gone }) => {
     if (all) { reported = {}; [...hopes.keys()].forEach(forget) }
