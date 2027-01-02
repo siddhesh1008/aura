@@ -1,4 +1,4 @@
-import { mdiCog } from '@mdi/js'
+import { mdiCog, mdiHome, mdiMinus, mdiPlus } from '@mdi/js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Arrival } from './Arrival'
 import { isDue, NO_DAY } from './day'
@@ -10,6 +10,7 @@ import { CATALOG, type Item } from './model'
 import { canSwitch, domainOf } from './protocol'
 import { RoomCanvas, useMood } from './RoomCanvas'
 import type { RoomView, Spot } from './scene/view'
+import { ZOOM_MAX } from './scene/zoom'
 import { Setup } from './Setup'
 import { act, openLive, say, useAura } from './store'
 
@@ -62,35 +63,78 @@ function Marks({ room, spots }: { room: HomeRoom; spots: Spot[] }) {
   })
 }
 
+interface Drag { x: number; y: number; az: number; el: number; moved: boolean; pans: boolean; fingers: boolean }
+
 function RoomPage({ room }: { room: HomeRoom }) {
-  const view = useRef<RoomView>(null), mood = useMood(), entities = useAura((s) => s.entities)
-  const [spots, setSpots] = useState<Spot[]>([])
-  const drag = useRef<{ x: number; y: number; az: number; el: number; moved: boolean } | null>(null)
-  const down = (e: React.PointerEvent) => { if (view.current && e.isPrimary) { const { azimuth: az, elevation: el } = view.current.angle; drag.current = { x: e.clientX, y: e.clientY, az, el, moved: false } } }
+  const view = useRef<RoomView>(null), stage = useRef<HTMLDivElement>(null), mood = useMood(), entities = useAura((s) => s.entities)
+  const [spots, setSpots] = useState<Spot[]>([]), [zoom, setZoom] = useState(1), [home, setHome] = useState(true)
+  const drag = useRef<Drag | null>(null), touching = useRef(new Map<number, { x: number; y: number }>())
+  const moved = (s: Spot[]) => { setSpots(s); setZoom(view.current?.zoom ?? 1); setHome(view.current?.atHome ?? true) }
+  const inStage = (e: { clientX: number; clientY: number }) => { const box = stage.current!.getBoundingClientRect(); return { x: e.clientX - box.left, y: e.clientY - box.top } }
+  const down = (e: React.PointerEvent) => {
+    if (!view.current) return
+    if (e.isPrimary) touching.current.clear()
+    touching.current.set(e.pointerId, inStage(e))
+    const { azimuth: az, elevation: el } = view.current.angle
+    if (e.isPrimary) drag.current = { x: e.clientX, y: e.clientY, az, el, moved: false, pans: e.button === 2 || e.shiftKey, fingers: false }
+    // From the second finger on it is a pinch, which neither turns the room nor switches anything.
+    else if (drag.current) drag.current.moved = drag.current.fingers = true
+  }
   useEffect(() => {
+    const el = stage.current!, all = touching.current
+    const spread = () => { const [a, b] = [...all.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, far: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) } }
     const move = (e: PointerEvent) => {
-      const d = drag.current
-      if (!d || !e.isPrimary) return
+      const d = drag.current, v = view.current
+      if (!d || !v || !all.has(e.pointerId)) return
+      if (d.fingers) {
+        const pair = all.size === 2, was = pair && spread()
+        all.set(e.pointerId, inStage(e))
+        if (was) { const is = spread(); v.pan(is.x - was.x, is.y - was.y); v.zoomBy(is.far / was.far, is) }
+        return
+      }
       const dx = e.clientX - d.x, dy = e.clientY - d.y
       if (!d.moved && Math.hypot(dx, dy) < 8) return
       d.moved = true
-      view.current?.setAngle(d.az - dx * 0.35, d.el + dy * 0.2)
+      if (d.pans) { v.pan(dx, dy); d.x = e.clientX; d.y = e.clientY } else v.setAngle(d.az - dx * 0.35, d.el + dy * 0.2)
     }
     // The click that ends a drag comes right after, and must not switch the lamp under the finger.
-    const up = () => { const d = drag.current; if (d) setTimeout(() => { if (drag.current === d) drag.current = null }) }
-    const cancel = () => { drag.current = null }
+    const up = (e: PointerEvent) => { all.delete(e.pointerId); const d = drag.current; if (d && !all.size) setTimeout(() => { if (drag.current === d) drag.current = null }) }
+    const cancel = (e: PointerEvent) => { all.delete(e.pointerId); if (!all.size) drag.current = null }
+    const wheel = (e: WheelEvent) => {
+      const by = e.deltaY * (e.deltaMode ? 16 : 1)
+      // A pinch on a trackpad arrives as small steps with Ctrl. Fully zoomed out, the page may scroll.
+      if (view.current?.zoomBy(Math.exp(-Math.max(-60, Math.min(60, by)) * (e.ctrlKey ? 0.012 : 0.003)), inStage(e)) || e.ctrlKey) e.preventDefault()
+    }
+    // Safari has its own events for a pinch on a trackpad.
+    let scale = 1
+    const pinch = (e: Event) => { e.preventDefault(); const g = e as Event & { scale: number; clientX: number; clientY: number }; if (e.type === 'gesturechange' && !all.size) view.current?.zoomBy(g.scale / scale, inStage(g)); scale = e.type === 'gesturechange' ? g.scale : 1 }
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel)
-    return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel) }
+    el.addEventListener('wheel', wheel, { passive: false }); el.addEventListener('gesturestart', pinch); el.addEventListener('gesturechange', pinch)
+    return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); el.removeEventListener('wheel', wheel); el.removeEventListener('gesturestart', pinch); el.removeEventListener('gesturechange', pinch) }
   }, [])
-  const turn = (e: React.KeyboardEvent) => {
-    const by = { ArrowLeft: [15, 0], ArrowRight: [-15, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key]
-    if (by && view.current) { e.preventDefault(); const { azimuth, elevation } = view.current.angle; view.current.setAngle(azimuth + by[0], elevation + by[1]) }
+  const keys = (e: React.KeyboardEvent) => {
+    const v = view.current, by = { ArrowLeft: [15, 0], ArrowRight: [-15, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key]
+    if (!v || e.metaKey || e.ctrlKey || e.altKey) return
+    if (by && e.shiftKey) v.pan(by[0] * 4, by[1] * 12)
+    else if (by) { const { azimuth, elevation } = v.angle; v.setAngle(azimuth + by[0], elevation + by[1]) }
+    else if (e.key === '+' || e.key === '=') v.zoomBy(1.5, undefined, true)
+    else if (e.key === '-') v.zoomBy(1 / 1.5, undefined, true)
+    else if (e.key === '0' || e.key === 'Home') v.goHome()
+    else return
+    e.preventDefault()
   }
   return (
     <main className="room">
-      <div className="stage" role="group" tabIndex={0} aria-label={`${room.room.name}. Use the arrow keys to turn it.`} onKeyDown={turn} onPointerDown={down} onClickCapture={(e) => { if (drag.current?.moved) { e.stopPropagation(); e.preventDefault() } }}>
-        <RoomCanvas room={room} mood={mood} pad={0.25} shadows={6} view={view} onMove={setSpots} />
+      <div className="stage" ref={stage} role="group" tabIndex={0} aria-label={`${room.room.name}. Use the arrow keys to turn it, plus and minus to zoom, 0 to go back to the home view, and Shift with the arrow keys to move around.`} onKeyDown={keys} onPointerDown={down} onContextMenu={(e) => e.preventDefault()}
+        onDoubleClick={(e) => { if (!(e.target as Element).closest('button')) view.current?.zoomBy(2, inStage(e), true) }}
+        onClickCapture={(e) => { if (drag.current?.moved) { e.stopPropagation(); e.preventDefault() } }}>
+        <RoomCanvas room={room} mood={mood} pad={0.25} shadows={6} view={view} onMove={moved} />
         <Marks room={room} spots={spots} />
+        <div className="zoom" role="group" aria-label="View" onPointerDown={(e) => e.stopPropagation()}>
+          <button className="icon" aria-label="Home view" title="Home view" disabled={home} onClick={() => view.current?.goHome()}><Icon path={mdiHome} /></button>
+          <button className="icon" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 1.001} onClick={() => view.current?.zoomBy(1 / 1.5, undefined, true)}><Icon path={mdiMinus} /></button>
+          <button className="icon" aria-label="Zoom in" title="Zoom in" disabled={zoom >= ZOOM_MAX - 0.001} onClick={() => view.current?.zoomBy(1.5, undefined, true)}><Icon path={mdiPlus} /></button>
+        </div>
       </div>
       <aside>
         <header><p><b>{room.room.name}</b><small>{summary(room.items, entities)}</small></p><LightsButton rooms={[room]} label={room.room.name} /></header>
