@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { Calendars, CalEvent } from './calendar'
 import { edited, type Day, type Edit } from './day'
 import type { Home } from './home'
+import type { PanelAction, PanelSet } from './panels'
 import { applied, type Action, type Entities, type Status, type WeatherNow } from './protocol'
 
 /** How long to show what a tap should do before believing Home Assistant's own state again. */
@@ -16,6 +17,8 @@ interface State {
   entities: Entities
   status?: Status
   weather?: WeatherNow
+  /** Nanoleaf panels, with recent taps on top. */
+  panels?: PanelSet[]
   /** Whether the browser can talk to Aura's server. */
   linked: boolean
   /** The room to show open in Setup, just after it arrived. */
@@ -63,6 +66,7 @@ export function openLive() {
   on<Told>('day', (day) => { told = day; showDay() })
   on<Calendars>('calendars', (calendars) => set({ calendars }))
   on<WeatherNow>('weather', (weather) => set({ weather }))
+  on<PanelSet[]>('panels', (panels) => { walls = panels; showPanels() })
   on<Status>('status', (status) => set({ status }))
   on<{ all: boolean; changed: Entities[string][]; gone: string[] }>('states', ({ all, changed, gone }) => {
     if (all) { reported = {}; [...hopes.keys()].forEach(forget) }
@@ -81,6 +85,25 @@ export async function act(id: string, action: Action) {
   forget(id); hopes.set(id, hope); show()
   try { await request('POST', 'act', { entity: id, action }) } catch (e) { if (hopes.get(id) === hope) { forget(id); show() } complain(e) }
 }
+
+let walls: PanelSet[] | undefined
+const wishes = new Map<string, { change: Partial<PanelSet>; timer?: ReturnType<typeof setTimeout> }>()
+const showPanels = () => set({ panels: walls?.map((w) => ({ ...w, ...wishes.get(w.id)?.change })) })
+const changeOf = (id: string, a: PanelAction): Partial<PanelSet> => {
+  if (a.do === 'power') return { on: a.on }
+  if (a.do === 'brightness') return { brightness: a.pct }
+  const scene = walls?.find((w) => w.id === id)?.scenes.find((s) => s.name === a.name)
+  return { on: true, scene: a.name, ...(scene?.moves && scene.colours.length ? { look: { kind: 'moving', colours: scene.colours } } : {}) }
+}
+/** Shows a change to the panels at once. What they really did takes over when it ends. */
+export function previewPanels(id: string, a: PanelAction) { clearTimeout(wishes.get(id)?.timer); wishes.set(id, { change: { ...wishes.get(id)?.change, ...changeOf(id, a) } }); showPanels() }
+export async function panelAct(id: string, a: PanelAction) {
+  previewPanels(id, a)
+  const wish = wishes.get(id)!, end = () => { if (wishes.get(id) === wish) { clearTimeout(wish.timer); wishes.delete(id); showPanels() } }
+  // The server reads the panels again shortly after a change.
+  try { await request('POST', 'panels/act', { id, action: a }); wish.timer = setTimeout(end, 1200) } catch (e) { end(); complain(e) }
+}
+export const changePanels = (id: string, change: { name?: string; spin?: number }) => request('POST', 'panels/change', { id, ...change }).catch(complain)
 
 type Told = Day & { rev: number }
 let told: Told | undefined, doing: Edit[] = [], sending: Promise<unknown> = Promise.resolve()

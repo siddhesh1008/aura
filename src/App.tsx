@@ -6,6 +6,7 @@ import { Devices, Icon, LightsButton, useOffline } from './Controls'
 import { isOn, missing, reading, summary } from './entities'
 import type { HomeRoom } from './home'
 import { HomePage } from './HomePage'
+import { LightsPage } from './LightsPage'
 import { CATALOG, type Item } from './model'
 import { canSwitch, domainOf } from './protocol'
 import { RoomCanvas, useMood } from './RoomCanvas'
@@ -190,7 +191,7 @@ function RoomsTab({ rooms, here, room }: { rooms: HomeRoom[]; here: boolean; roo
 export function App() {
   const hash = useHash(), [path, result = ''] = hash.replace(/^#\/?/, '').split('?'), [first, page = ''] = path.split('/')
   const arriving = first === 'add'
-  const { home, day, linked } = useAura()
+  const { home, day, linked, panels } = useAura()
   const room = useMemo(() => arriving ? undefined : home?.rooms.find((r) => r.id === page), [home, page, arriving])
 
   useEffect(openLive, [])
@@ -199,19 +200,20 @@ export function App() {
     if (!result) useAura.setState({ note: undefined })
   }, [path])
 
-  const inRooms = first === 'rooms' || !!room, setup = !arriving && (page === 'setup' || (inRooms && home && !home.rooms.length))
+  const inRooms = first === 'rooms' || !!room, inLights = first === 'lights', setup = !arriving && (page === 'setup' || (inRooms && home && !home.rooms.length))
   return (
     <div className="app">
       <nav aria-label="Pages">
         <a className="brand" href="#/home" aria-label="Aura, home">Aura</a>
         <div>
-          <a href="#/home" aria-current={!inRooms && !setup && !arriving ? 'page' : undefined}>Today</a>
+          <a href="#/home" aria-current={!inRooms && !inLights && !setup && !arriving ? 'page' : undefined}>Today</a>
           {!!home?.rooms.length && <RoomsTab key={path} rooms={home.rooms} here={inRooms && !setup} room={room} />}
+          {!!panels?.length && <a href="#/lights" aria-current={inLights ? 'page' : undefined}>Lights</a>}
         </div>
         <a className="icon" href="#/home/setup" aria-label="Setup" aria-current={setup ? 'page' : undefined}><Icon path={mdiCog} /></a>
       </nav>
       <Banner />
-      {!home ? <main className="waiting">{linked && <p>Opening your home.</p>}</main> : arriving ? <Arrival data={page} /> : setup ? <Setup result={result} /> : room ? <RoomPage key={room.id} room={room} /> : inRooms ? <Overview rooms={home.rooms} /> : <HomePage rooms={home.rooms} plans={day ?? NO_DAY} />}
+      {!home ? <main className="waiting">{linked && <p>Opening your home.</p>}</main> : arriving ? <Arrival data={page} /> : setup ? <Setup result={result} /> : room ? <RoomPage key={room.id} room={room} /> : inLights ? <LightsPage /> : inRooms ? <Overview rooms={home.rooms} /> : <HomePage rooms={home.rooms} plans={day ?? NO_DAY} />}
       <Note />
     </div>
   )
