@@ -14,17 +14,19 @@ export function Field({ id, value, onCommit, check, ...rest }: { id: string; val
   return <input {...rest} id={id} value={text} aria-invalid={bad} autoComplete="off" spellCheck={false} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} onBlur={() => { if (draft !== undefined && !bad && draft.trim() !== value) onCommit(draft.trim()); if (!bad) setDraft(undefined) }} />
 }
 
-/** Previews while dragging, and sends once on release. */
-function Slider({ label, value, kind, id }: { label: string; value: number; kind: 'brightness' | 'volume' | 'position'; id: string }) {
-  const input = useRef<HTMLInputElement>(null), [drag, setDrag] = useState<number>()
+/** Shows the change while dragging, and sends it once on release. */
+export function Range({ label, value, min = 0, onShow, onSend }: { label: string; value: number; min?: number; onShow: (pct: number) => void; onSend: (pct: number) => void }) {
+  const input = useRef<HTMLInputElement>(null), [drag, setDrag] = useState<number>(), send = useRef(onSend)
+  send.current = onSend
   useEffect(() => {
-    const el = input.current!, done = () => { setDrag(undefined); void act(id, { do: kind, pct: +el.value }) }
+    const el = input.current!, done = () => { setDrag(undefined); send.current(+el.value) }
     el.addEventListener('change', done)
     return () => el.removeEventListener('change', done)
-  }, [id, kind])
+  }, [])
   const shown = drag ?? value
-  return <input ref={input} type="range" min={kind === 'brightness' ? 1 : 0} max={100} aria-label={label} aria-valuetext={`${shown}%`} value={shown} style={{ '--at': `${shown}%` } as React.CSSProperties} onInput={(e) => { const pct = +e.currentTarget.value; setDrag(pct); preview(id, { do: kind, pct }) }} onChange={() => {}} />
+  return <input ref={input} type="range" min={min} max={100} aria-label={label} aria-valuetext={`${shown}%`} value={shown} style={{ '--at': `${shown}%` } as React.CSSProperties} onInput={(e) => { const pct = +e.currentTarget.value; setDrag(pct); onShow(pct) }} onChange={() => {}} />
 }
+const Slider = ({ label, value, kind, id }: { label: string; value: number; kind: 'brightness' | 'volume' | 'position'; id: string }) => <Range key={id} label={label} value={value} min={kind === 'brightness' ? 1 : 0} onShow={(pct) => preview(id, { do: kind, pct })} onSend={(pct) => void act(id, { do: kind, pct })} />
 
 export const Switch = ({ label, on, disabled, onFlip }: { label: string; on: boolean; disabled?: boolean; onFlip: (on: boolean) => void }) => <input className="switch" type="checkbox" role="switch" aria-label={label} checked={on} disabled={disabled} onChange={(e) => onFlip(e.target.checked)} />
 

@@ -223,6 +223,19 @@ You can add up to 20. Aura can only read them, never change them. Keep the links
 3. Choose **Add to Aura**. Aura opens and asks before adding the room.
 4. In the room's settings, choose **Match by name** to connect your real lamps. Check each one, and you're done.
 
+### Add your Nanoleaf panels
+
+Aura shows the exact pattern you have on your wall. Nothing to draw: the panels tell Aura where each piece is. It's made for Shapes, Lines, Canvas, Elements and Light Panels, and works without Home Assistant.
+
+1. Find the IP address of your panels. Your router lists it with its connected devices.
+2. In Aura, choose the gear, then **Add Nanoleaf panels**, and enter the address.
+3. Hold the power button on the panels for 5 to 7 seconds, until the lights blink. Then press **Pair** within 30 seconds.
+
+Under **Lights** you can now switch the panels, dim them and choose a scene. If the pattern looks tilted, turn it with the arrows.
+
+> [!NOTE]
+> Hold the button only until the lights blink. Resetting the panels is something else, and can disconnect your other apps.
+
 <details>
 <summary><b>Show Aura inside Home Assistant</b></summary>
 <br>
@@ -243,6 +256,7 @@ In Home Assistant, go to **Settings**, then **Dashboards**, and add a **Webpage*
 | Aura can't find Home Assistant | Use the address with numbers. Names ending in `.local` often don't work inside Docker |
 | **Room Designer isn't running** | Paste the line again. If another program uses number 5183, close it first |
 | A calendar link isn't accepted | Copy the whole link again. For Google, it must be the **secret** address |
+| Nanoleaf panels can't be reached | Check their address in your router, as it may have changed. Add them again with the new one, and they keep their name |
 | A device says **Not found** | Its name changed in Home Assistant. Choose it again in Setup |
 
 Still stuck? [Open an issue](https://github.com/siddhesh1008/aura/issues) and say what you see. Leave out passwords and calendar links.
@@ -255,6 +269,7 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 
 - **Your sign-in stays on the server.** It is never sent to your phone or tablet, and Aura never sees your Home Assistant password.
 - **Your calendar links stay on the server too.** Anyone who has such a link can read the calendar, so Aura never shows it again.
+- **So does the key to your Nanoleaf panels.** Aura gets its own key, separate from your other apps, and gives it back when you remove the panels.
 - **Only what you place in a room can be controlled.** Locks, garage doors, gates and doors only show their state.
 - **It copes when Home Assistant is offline.** You see how things were, the controls pause, and Aura reconnects by itself.
 
@@ -266,6 +281,7 @@ Aura runs beside Home Assistant and keeps one connection open to it. When someth
 - Aura checks your calendars every 15 minutes. Google, Apple and Outlook can take longer to pass on a change.
 - Reminders show up on every open Aura screen. They aren't sent to your phone yet.
 - The weather comes from [Open-Meteo](https://open-meteo.com), which is free for personal use and needs no account. Choose your town on the Today page. Aura sends Open-Meteo only what you search for and the town's position, and asks for new weather every 15 minutes.
+- Nanoleaf panels don't report their colours while a scene is moving. Aura shows the scene's own colours instead, so the movement won't match exactly.
 - To change the furniture in a room, edit it in Room Designer and choose **Add to Aura** again, then **Update room**. Devices stay connected where Aura can tell which is which.
 - You can also add rooms from files. In Room Designer, open **Presets** and choose **Download**.
 - The password isn't encrypted if you open Aura over plain HTTP.
@@ -291,6 +307,8 @@ Built with React, Three.js and TypeScript. The server needs only Node.js and [ic
 | `src/day.ts` | How those are stored, checked and changed |
 | `src/designer.ts` | Finds Room Designer and links to it |
 | `src/outside.ts`, `server/outside.ts` | Weather from Open-Meteo |
+| `src/LightsPage.tsx`, `src/panels.ts` | Nanoleaf page, and how each kind of panel is drawn |
+| `server/nanoleaf/` | Pairing with Nanoleaf panels and following them |
 | `src/entities.ts` | What Home Assistant's states mean for a room |
 | `src/home.ts` | Reading and checking room files |
 | `server/ha.ts` | Connection to Home Assistant |

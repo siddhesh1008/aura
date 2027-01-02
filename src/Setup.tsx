@@ -5,9 +5,11 @@ import { designerUrl, useDesigner } from './designer'
 import { FILE_MAX, freeId, parseFile, type Home, type HomeRoom } from './home'
 import { connectable, suggest, type HaEntity } from './match'
 import { CATALOG, type Item, type Mood } from './model'
+import { PanelDialog } from './PanelDialog'
+import type { PanelSet } from './panels'
 import { domainOf, isEntityId } from './protocol'
 import { RoomCanvas } from './RoomCanvas'
-import { request, saveHome, say, useAura } from './store'
+import { changePanels, request, saveHome, say, useAura } from './store'
 import { WeatherDialog } from './WeatherDialog'
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -91,6 +93,31 @@ function WeatherPlace() {
   )
 }
 
+function PanelCard({ set: s }: { set: PanelSet }) {
+  const [sure, setSure] = useState(false)
+  const remove = () => void request<{ returned: boolean }>('POST', 'panels/remove', { id: s.id }).then(({ returned }) => say(returned ? `Removed ${s.name}.` : `Removed ${s.name}. The panels couldn’t be reached, so they still keep Aura’s key. It does no harm.`), (e) => say(message(e), { bad: true }))
+  return (
+    <div className="connection named">
+      <p><Field id={`panels-${s.id}`} aria-label={`Name of ${s.name}`} value={s.name} maxLength={40} check={(v) => !!v} onCommit={(name) => void changePanels(s.id, { name })} /><small className={s.error ? 'bad' : undefined}>{s.host} · {s.online ? 'Connected' : s.error || 'Connecting to the panels.'}</small></p>
+      {sure ? <><button className="danger" onClick={remove}>Remove them</button><button onClick={() => setSure(false)}>Keep them</button></> : <button onClick={() => setSure(true)}>Remove</button>}
+    </div>
+  )
+}
+
+function Panels() {
+  const sets = useAura((s) => s.panels), [open, setOpen] = useState(false)
+  return (
+    <>
+      {sets?.map((s) => <PanelCard key={s.id} set={s} />)}
+      <div className="bring">
+        <button onClick={() => setOpen(true)}>Add Nanoleaf panels</button>
+        <small>Shows your own pattern under Lights, where you can switch it, dim it and choose a scene. Works without Home Assistant.</small>
+      </div>
+      {open && <PanelDialog onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
 const DAYLIGHT: [Home['daylight'], string][] = [['auto', 'Follow the sun'], ['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night']]
 
 function Designer({ first }: { first: boolean }) {
@@ -150,6 +177,10 @@ export function Setup({ result }: { result: string }) {
           <input ref={file} type="file" hidden multiple accept=".json,application/json" aria-label="Room files" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; void bring(files) }} />
           <small>To get a file, open Presets in Room Designer and choose Download.</small>
         </div>
+      </section>
+      <section>
+        <h2>Nanoleaf</h2>
+        <Panels />
       </section>
       <section>
         <h2>Daylight</h2>

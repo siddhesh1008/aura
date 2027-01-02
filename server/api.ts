@@ -8,6 +8,8 @@ import { allows, isEntityId, type Action, type Entity, type Status } from '../sr
 import { findPlaces } from '../src/outside'
 import { CalendarProblem, createCalendars } from './calendars'
 import { HaLink, redeem, revoke, type Login } from './ha'
+import { createPanels } from './nanoleaf'
+import { PanelProblem } from './nanoleaf/device'
 import { createOutside } from './outside'
 import { toService } from './services'
 import { normalizeUrl } from './url'
@@ -16,7 +18,7 @@ const BODY_MAX = 5_000_000
 class Problem extends Error { constructor(readonly code: number, message: string) { super(message) } }
 
 export function createApi(env: Record<string, string | undefined>) {
-  const dir = env.DATA_DIR || 'data', homeFile = join(dir, 'home.json'), loginFile = join(dir, 'connection.json'), dayFile = join(dir, 'day.json'), calendarFile = join(dir, 'calendars.json'), weatherFile = join(dir, 'weather.json')
+  const dir = env.DATA_DIR || 'data', homeFile = join(dir, 'home.json'), loginFile = join(dir, 'connection.json'), dayFile = join(dir, 'day.json'), calendarFile = join(dir, 'calendars.json'), weatherFile = join(dir, 'weather.json'), panelFile = join(dir, 'nanoleaf.json')
   mkdirSync(dir, { recursive: true })
   const load = (file: string): unknown => {
     let text: string
@@ -51,6 +53,8 @@ export function createApi(env: Record<string, string | undefined>) {
   // --- weather ---------------------------------------------------------------
   const outside = createOutside(load(weatherFile), (data) => save(weatherFile, data), () => tell('weather', outside.view()))
 
+  const panels = createPanels(load(panelFile), (data) => save(panelFile, data), () => tell('panels', panels.view()))
+
   const connect = (login: Login) => {
     link?.close()
     link = new HaLink(login, () => tell('status', status()), (changed: Entity[], gone, every) => {
@@ -84,7 +88,7 @@ export function createApi(env: Record<string, string | undefined>) {
   const routes: Record<string, (req: IncomingMessage, res: ServerResponse, url: URL) => unknown> = {
     'GET /api/live': (req, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
-      res.write(event('home', home) + event('day', day) + event('calendars', calendars.view()) + event('weather', outside.view()) + event('states', all()) + event('status', status()))
+      res.write(event('home', home) + event('day', day) + event('calendars', calendars.view()) + event('weather', outside.view()) + event('panels', panels.view()) + event('states', all()) + event('status', status()))
       viewers.add(res)
       req.on('close', () => viewers.delete(res))
       return res
@@ -117,6 +121,10 @@ export function createApi(env: Record<string, string | undefined>) {
     'POST /api/calendars/refresh': async () => { await calendars.refresh(); return {} },
     'GET /api/places': async (_req, _res, { searchParams }) => { try { return await findPlaces(searchParams.get('q') ?? '', searchParams.get('lang') ?? '') } catch (e: any) { throw new Problem(502, e.message) } },
     'PUT /api/weather': async (req) => { if (!await outside.change(await body(req))) throw new Problem(400, 'That place can’t be used. Search for your town and choose it from the list.'); return {} },
+    'POST /api/panels': async (req) => { await panels.add(await body(req)); return {} },
+    'POST /api/panels/change': async (req) => { panels.change(await body(req)); return {} },
+    'POST /api/panels/remove': async (req) => panels.remove(await body(req)),
+    'POST /api/panels/act': async (req) => { await panels.act(await body(req)); return {} },
     'POST /api/act': async (req) => {
       const { entity: id, action } = await body(req) as { entity: string; action: Action }
       const entity = typeof id === 'string' && isEntityId(id) && used.has(id) ? link?.entities.get(id) : undefined
@@ -162,7 +170,7 @@ export function createApi(env: Record<string, string | undefined>) {
     },
   }
 
-  const known = (e: unknown): e is Problem | CalendarProblem => e instanceof Problem || e instanceof CalendarProblem
+  const known = (e: unknown): e is Problem | CalendarProblem | PanelProblem => e instanceof Problem || e instanceof CalendarProblem || e instanceof PanelProblem
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const send = (code: number, data: unknown) => { if (!res.headersSent) res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(data)) }
     try {
@@ -180,6 +188,6 @@ export function createApi(env: Record<string, string | undefined>) {
     }
   }
   /** Lets go of everything, so a newer copy can take over. Open pages connect again by themselves. */
-  const close = () => { clearInterval(pulse); calendars.close(); outside.close(); link?.close(); for (const v of viewers) v.end(); viewers.clear() }
+  const close = () => { clearInterval(pulse); calendars.close(); outside.close(); panels.close(); link?.close(); for (const v of viewers) v.end(); viewers.clear() }
   return Object.assign(handle, { signedIn, close })
 }
