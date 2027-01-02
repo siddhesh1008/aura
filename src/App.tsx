@@ -1,4 +1,4 @@
-import { mdiCog, mdiHome, mdiMinus, mdiPlus } from '@mdi/js'
+import { mdiChevronDown, mdiCog, mdiHome, mdiMinus, mdiPlus } from '@mdi/js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Arrival } from './Arrival'
 import { isDue, NO_DAY } from './day'
@@ -38,8 +38,8 @@ function Overview({ rooms }: { rooms: HomeRoom[] }) {
       <ul className="rooms">
         {rooms.map((r) => (
           <li key={r.id}>
-            <a href={`#/rooms/${r.id}`} aria-label={`Open ${r.room.name}`}><RoomCanvas room={r} mood={mood} /></a>
             <div><p><b>{r.room.name}</b><small>{summary(r.items, entities)}</small></p><LightsButton rooms={[r]} label={r.room.name} /></div>
+            <a href={`#/rooms/${r.id}`} aria-label={`Open ${r.room.name}`}><RoomCanvas room={r} mood={mood} /></a>
           </li>
         ))}
       </ul>
@@ -108,9 +108,12 @@ function RoomPage({ room }: { room: HomeRoom }) {
     // Safari has its own events for a pinch on a trackpad.
     let scale = 1
     const pinch = (e: Event) => { e.preventDefault(); const g = e as Event & { scale: number; clientX: number; clientY: number }; if (e.type === 'gesturechange' && !all.size) view.current?.zoomBy(g.scale / scale, inStage(g)); scale = e.type === 'gesturechange' ? g.scale : 1 }
+    // Another tab or app, or the screen going off: coming back shows the room as it always starts.
+    const left = () => { if (document.hidden) { all.clear(); drag.current = null; view.current?.reset() } }
+    document.addEventListener('visibilitychange', left)
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel)
     el.addEventListener('wheel', wheel, { passive: false }); el.addEventListener('gesturestart', pinch); el.addEventListener('gesturechange', pinch)
-    return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); el.removeEventListener('wheel', wheel); el.removeEventListener('gesturestart', pinch); el.removeEventListener('gesturechange', pinch) }
+    return () => { document.removeEventListener('visibilitychange', left); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); el.removeEventListener('wheel', wheel); el.removeEventListener('gesturestart', pinch); el.removeEventListener('gesturechange', pinch) }
   }, [])
   const keys = (e: React.KeyboardEvent) => {
     const v = view.current, by = { ArrowLeft: [15, 0], ArrowRight: [-15, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key]
@@ -163,6 +166,27 @@ function useAlerts() {
   }, [])
 }
 
+/** The Rooms tab, with a small list to go straight to one of them. */
+function RoomsTab({ rooms, here, room }: { rooms: HomeRoom[]; here: boolean; room?: HomeRoom }) {
+  const [open, setOpen] = useState(false), tab = useRef<HTMLSpanElement>(null), button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: Event) => { if (!tab.current?.contains(e.target as Node)) setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }
+    addEventListener('pointerdown', away, true); addEventListener('focusin', away); addEventListener('keydown', key)
+    return () => { removeEventListener('pointerdown', away, true); removeEventListener('focusin', away); removeEventListener('keydown', key) }
+  }, [open])
+  return (
+    <span className={here ? 'rooms-tab here' : 'rooms-tab'} ref={tab}>
+      <a href="#/rooms" aria-current={here && !room ? 'page' : undefined}>Rooms</a>
+      <button className="icon" ref={button} aria-label="Choose a room" title="Choose a room" aria-expanded={open} aria-controls="rooms-list" onClick={() => setOpen(!open)}><Icon path={mdiChevronDown} /></button>
+      <ul id="rooms-list" hidden={!open}>
+        {rooms.map((r) => <li key={r.id}><a href={`#/rooms/${r.id}`} aria-current={r === room ? 'page' : undefined} onClick={() => setOpen(false)}>{r.room.name}</a></li>)}
+      </ul>
+    </span>
+  )
+}
+
 export function App() {
   const hash = useHash(), [path, result = ''] = hash.replace(/^#\/?/, '').split('?'), [first, page = ''] = path.split('/')
   const arriving = first === 'add'
@@ -173,7 +197,6 @@ export function App() {
   useAlerts()
   useEffect(() => {
     if (!result) useAura.setState({ note: undefined })
-    document.querySelector('nav div [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
   }, [path])
 
   const inRooms = first === 'rooms' || !!room, setup = !arriving && (page === 'setup' || (inRooms && home && !home.rooms.length))
@@ -183,8 +206,7 @@ export function App() {
         <a className="brand" href="#/home" aria-label="Aura, home">Aura</a>
         <div>
           <a href="#/home" aria-current={!inRooms && !setup && !arriving ? 'page' : undefined}>Today</a>
-          {!!home?.rooms.length && <a href="#/rooms" aria-current={inRooms && !room && !setup ? 'page' : undefined}>Rooms</a>}
-          {inRooms && home?.rooms.map((r) => <a key={r.id} href={`#/rooms/${r.id}`} aria-current={r === room ? 'page' : undefined}>{r.room.name}</a>)}
+          {!!home?.rooms.length && <RoomsTab key={path} rooms={home.rooms} here={inRooms && !setup} room={room} />}
         </div>
         <a className="icon" href="#/home/setup" aria-label="Setup" aria-current={setup ? 'page' : undefined}><Icon path={mdiCog} /></a>
       </nav>
