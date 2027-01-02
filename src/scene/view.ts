@@ -6,8 +6,9 @@ import type { Sky } from '../weather'
 import { floorTexture } from './floor'
 import { build, dispose, type Built } from './furniture'
 import { skyTexture } from './sky'
+import { closeUp, limitZoom, zoomAround, type Frame } from './zoom'
 
-const WALL = 0.12, SLAB = 0.14, EDGE = 0.1, FADE_MS = 260, LIGHT_MS = 380
+const WALL = 0.12, SLAB = 0.14, EDGE = 0.1, FADE_MS = 260, LIGHT_MS = 380, ZOOM_MS = 240, HOME_MS = 450
 
 const MOODS: Record<Mood, { sky: string; ground: string; fill: number; sun: string; key: number; window: string }> = {
   day: { sky: '#ffffff', ground: '#cbb9a2', fill: 2.1, sun: '#fff1da', key: 2.3, window: '#cfe8fb' },
@@ -55,6 +56,14 @@ export class RoomView {
   private items: Item[]
   private look?: Look
   private sunTurn?: number
+  private zoomed = 1
+  /** The spot in the room that a close-up is centred on, so it stays in view while the room turns. */
+  private focus?: THREE.Vector3
+  private whole: Frame = { x: 0, y: 0, w: 1, h: 1 }
+  private near: Frame = this.whole
+  private home: { azimuth: number; elevation: number }
+  private turn?: { azimuth: number; elevation: number; t: number }
+  private glide?: { from: number; to: number; u: number; v: number; t: number }
   private frame = 0
   private last = 0
   private observer: ResizeObserver
@@ -64,7 +73,7 @@ export class RoomView {
 
   constructor(private canvas: HTMLCanvasElement, design: Design, private options: { pad: number; shadows: number }) {
     renderer()
-    this.room = { ...design.room }; this.items = design.items
+    this.room = { ...design.room }; this.items = design.items; this.home = this.angle
     this.sun.castShadow = true
     this.sun.shadow.mapSize.setScalar(options.shadows > 3 ? 2048 : 1024)
     this.sun.shadow.radius = 5; this.sun.shadow.normalBias = 0.03
@@ -118,8 +127,43 @@ export class RoomView {
 
   get angle() { return { azimuth: this.room.azimuth, elevation: this.room.elevation } }
   setAngle(azimuth: number, elevation: number) {
+    this.turn = undefined
     this.room.azimuth = wrapAngle(azimuth); this.room.elevation = Math.min(65, Math.max(15, elevation))
     this.refresh()
+  }
+
+  get zoom() { return this.zoomed }
+  /** Zooms around a point of the picture, given in CSS pixels, or around its middle. Returns whether anything changes. */
+  zoomBy(factor: number, at?: { x: number; y: number }, smooth = false): boolean {
+    const { clientWidth: cw, clientHeight: ch } = this.canvas, from = this.zoomed, to = limitZoom((smooth && this.glide ? this.glide.to : from) * factor)
+    if (!cw || !ch || (to === from && !this.glide)) return false
+    const u = at ? at.x / cw : 0.5, v = at ? at.y / ch : 0.5
+    this.glide = smooth ? { from, to, u, v, t: 0 } : undefined
+    if (!smooth) { this.aim(cw / ch); this.zoomTo(to, u, v) }
+    this.refresh()
+    return true
+  }
+  /** Whether the room is seen as it was drawn: from the same side, and all of it. */
+  get atHome() { return this.zoomed === 1 && Math.abs(wrapAngle(this.room.azimuth - this.home.azimuth + 180) - 180) < 0.01 && Math.abs(this.room.elevation - this.home.elevation) < 0.01 }
+  goHome() { this.turn = { ...this.angle, t: 0 }; this.zoomBy(0, undefined, true); this.refresh() }
+  /** Moves a close-up along with a finger, in CSS pixels. */
+  pan(dx: number, dy: number) {
+    const { clientWidth: cw, clientHeight: ch } = this.canvas
+    if (!cw || !ch || this.zoomed === 1) return
+    this.glide = undefined
+    this.aim(cw / ch)
+    this.centre(closeUp(this.whole, this.zoomed, this.near.x - (dx / cw) * this.near.w, this.near.y + (dy / ch) * this.near.h))
+    this.refresh()
+  }
+  private zoomTo(zoom: number, u: number, v: number) { const next = zoomAround(this.whole, this.near, zoom, u, v); this.zoomed = zoom; this.centre(next) }
+  /** Finds what is in the middle of the picture: something low in the room, or else the wall behind it. */
+  private centre({ x, y }: Frame) {
+    this.near = closeUp(this.whole, this.zoomed, x, y)
+    if (this.zoomed === 1) { this.focus = undefined; return }
+    const { room, camera } = this, p = new THREE.Vector3(x, y, -25).applyMatrix4(camera.matrixWorld), d = camera.getWorldDirection(new THREE.Vector3())
+    const sides = ([[p.x, d.x, room.width], [p.z, d.z, room.depth]] as const).map(([at, by, size]) => [(-size / 2 - at) / by, (size / 2 - at) / by].sort((a, b) => a - b))
+    const enter = Math.max(sides[0][0], sides[1][0]), leave = Math.min(sides[0][1], sides[1][1])
+    this.focus = p.addScaledVector(d, enter <= leave ? Math.min(leave, Math.max(enter, (0.4 - p.y) / d.y)) : 0)
   }
 
   /** Outlines one item, to tell two similar lamps apart. */
@@ -209,8 +253,12 @@ export class RoomView {
     let w = box.max.x - box.min.x + this.options.pad * 2, h = box.max.y - box.min.y + this.options.pad * 2
     if (ratio > w / h) w = h * ratio; else h = w / ratio
     const cx = (box.max.x + box.min.x) / 2, cy = (box.max.y + box.min.y) / 2
-    Object.assign(camera, { left: cx - w / 2, right: cx + w / 2, top: cy + h / 2, bottom: cy - h / 2 }); camera.updateProjectionMatrix()
+    this.whole = { x: cx, y: cy, w, h }
+    const at = this.focus?.clone().applyMatrix4(camera.matrixWorldInverse)
+    this.near = closeUp(this.whole, this.zoomed, at?.x ?? cx, at?.y ?? cy)
+    this.frameUp()
   }
+  private frameUp() { const { x, y, w, h } = this.near; Object.assign(this.camera, { left: x - w / 2, right: x + w / 2, top: y + h / 2, bottom: y - h / 2 }); this.camera.updateProjectionMatrix() }
 
   private draw = (now: number) => {
     const { clientWidth: cw, clientHeight: ch } = this.canvas
@@ -218,9 +266,26 @@ export class RoomView {
     cancelAnimationFrame(this.frame)
     // Lamps are already lit the first time a room appears; after that they fade.
     const still = !this.started || matchMedia('(prefers-reduced-motion: reduce)').matches
-    const moving = this.settle(still ? Infinity : this.last ? Math.min(50, now - this.last) : 16)
+    const ms = still ? Infinity : this.last ? Math.min(50, now - this.last) : 16
+    const { turn, home, room } = this
+    if (turn) {
+      turn.t = Math.min(1, turn.t + ms / HOME_MS)
+      // The short way round, slowing down towards the end.
+      const part = 1 - (1 - turn.t) ** 3, by = wrapAngle(home.azimuth - turn.azimuth + 180) - 180
+      room.azimuth = turn.t === 1 ? home.azimuth : wrapAngle(turn.azimuth + by * part)
+      room.elevation = turn.elevation + (home.elevation - turn.elevation) * part
+      if (turn.t === 1) this.turn = undefined
+    }
+    let moving = this.settle(ms) || !!this.turn
     this.started = true
     this.aim(cw / ch)
+    const { glide } = this
+    if (glide) {
+      glide.t = Math.min(1, glide.t + ms / ZOOM_MS)
+      this.zoomTo(glide.t === 1 ? glide.to : glide.from * (glide.to / glide.from) ** (1 - (1 - glide.t) ** 3), glide.u, glide.v)
+      this.frameUp()
+      if (glide.t === 1) this.glide = undefined; else moving = true
+    }
     const gl = renderer(), dpr = Math.min(devicePixelRatio, 2), w = Math.round(cw * dpr), h = Math.round(ch * dpr)
     const size = gl.getSize(new THREE.Vector2())
     if (size.x < w || size.y < h) gl.setSize(Math.max(size.x, w), Math.max(size.y, h), false)
@@ -283,6 +348,7 @@ export class RoomView {
       }
       const left = Math.min(...xs), top = Math.min(...ys)
       return { id: item.id, left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top }
-    })
+    // Close up, some things are outside the picture.
+    }).filter((s) => s.left < cw && s.top < ch && s.left + s.width > 0 && s.top + s.height > 0)
   }
 }
