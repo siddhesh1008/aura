@@ -101,7 +101,7 @@ The daylight in your rooms follows the sun.
 
 Lamps show their real brightness and colour. Radiators glow while they heat, doors swing open, and the windows show rain, snow, fog or sun.
 
-Drag to turn the room. Pinch, scroll or double-click to zoom in on something. While zoomed in, move around with two fingers, or hold <kbd>Shift</kbd> and drag with a mouse. The home button brings back the view you started with.
+Drag to turn the room. Pinch, scroll or double-click to zoom in on something. While zoomed in, move around with two fingers, or hold <kbd>Shift</kbd> and drag with a mouse. The home button brings back the view you started with. So does leaving the room.
 
 <br>
 

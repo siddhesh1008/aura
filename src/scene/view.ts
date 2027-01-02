@@ -145,6 +145,13 @@ export class RoomView {
   }
   /** Whether the room is seen as it was drawn: from the same side, and all of it. */
   get atHome() { return this.zoomed === 1 && Math.abs(wrapAngle(this.room.azimuth - this.home.azimuth + 180) - 180) < 0.01 && Math.abs(this.room.elevation - this.home.elevation) < 0.01 }
+  /** The home view at once, without the movement. */
+  reset() {
+    this.turn = this.glide = this.focus = undefined
+    this.zoomed = 1
+    Object.assign(this.room, this.home)
+    this.refresh()
+  }
   goHome() { this.turn = { ...this.angle, t: 0 }; this.zoomBy(0, undefined, true); this.refresh() }
   /** Moves a close-up along with a finger, in CSS pixels. */
   pan(dx: number, dy: number) {
